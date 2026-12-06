@@ -1,6 +1,6 @@
 # apcore-skills
 
-> Part of [aipartnerup/apcore-skills](https://github.com/aipartnerup/apcore-skills)
+> Part of [apstack/apcore-skills](https://github.com/apstack/apcore-skills)
 
 Apcore ecosystem management skill for Claude Code. Handles cross-language SDK synchronization, framework integration scaffolding, multi-repo audits, spec-driven test generation, coordinated releases, and documentation alignment.
 
