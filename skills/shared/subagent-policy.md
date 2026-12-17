@@ -148,7 +148,8 @@ absorb them for you. Measured on `apcore/`: `PROTOCOL_SPEC.md` is 713 KB and
 `## Contract:` blocks (250 KB, 29%) are normative for symbol-level comparison. The
 other 71% is Overview / Requirements / Usage / Testing prose no checklist compares.
 
-    grep -n '^## Contract: ' {doc_repo}/docs/features/*.md    # a few KB
+    grep -n '^## Contract: ' {doc_repo}/docs/features/*.md                    # Core (a few KB)
+    grep -n '^## Contract: ' {doc_repo}/{mcp,a2a,cli,toolkit}/features/*.md  # Kit (a few KB)
 
 Index with grep, slice by line range when you evaluate that symbol, discard before the
 next. Applies to `sync` Step 3.1, `audit` D4 check 7 and D10 Step 1, and any future

@@ -31,13 +31,13 @@ that tries will truncate somewhere and report the surviving fraction as if it we
 whole — a clean-looking result on a partial corpus, which is the worst outcome available
 here. Follow `shared/subagent-policy.md` P10.
 
-Documents in the spec chain:
-- PRD (if exists): docs/prd.md or similar
-- SRS (if exists): docs/srs.md or similar
-- Tech Design (if exists): docs/tech-design.md or similar
-- Test Cases (if exists): docs/test-cases.md or similar
-- Feature Specs: docs/features/*.md
-- Protocol Spec (if exists): PROTOCOL_SPEC.md
+Documents in the spec chain (Core: under `docs/`; Kit: `apcore-kit/docs/` with `mcp/`, `a2a/`, `cli/`, `toolkit/`, `spec/`, and `packs/`):
+- PRD (if exists): prd*.md or docs/prd.md or mcp/prd*.md or similar
+- SRS (if exists): srs*.md or docs/srs.md or cli/srs.md or similar
+- Tech Design (if exists): tech-design*.md or docs/tech-design.md or cli/tech-design.md or similar
+- Test Cases (if exists): test-plan*.md, test-cases.md, or similar
+- Feature Specs: {mcp,a2a,cli,toolkit}/features/*.md or docs/features/*.md
+- Protocol Spec (if exists): PROTOCOL_SPEC.md or spec/*.md
 
 **Work symbol-first, not document-first.** The check is "do the documents agree about
 symbol X", so only the regions that mention a symbol matter, and only symbols mentioned
@@ -63,7 +63,7 @@ in **two or more** documents can disagree at all:
 
 === SCOPE 2: Feature Spec Completeness ===
 
-For each feature spec in docs/features/:
+For each feature spec in {mcp,a2a,cli,toolkit}/features/ (or docs/features/ for Core):
 1. Does it define clear API symbols (classes, functions, params, return types)?
 2. Are there features mentioned in PRD/SRS that have NO corresponding feature spec?
 3. Are there feature specs that are NOT referenced by any higher-level document?
@@ -77,8 +77,9 @@ Check all internal cross-references:
 
 === SCOPE 4: Documentation Code Example Correctness ===
 
-Extract ALL fenced code blocks from docs/**/*.md files (getting-started.md, api/*.md,
-features/*.md, guides/*.md). For each code block:
+Extract ALL fenced code blocks from Markdown docs under the resolved spec root
+(Core: `docs/**/*.md`; Kit: `**/*.md`, including `mcp/`, `a2a/`, `cli/`,
+`toolkit/`, `spec/`, and `packs/`). For each code block:
 
 1. Identify the language (from the fenced block language tag: python, typescript, rust)
 2. Extract API calls — class instantiation, method invocations, function calls, imports
@@ -116,7 +117,7 @@ Severity:
 
 Using the deprecated_api list from Step 3 (extracted from CHANGELOG.md):
 
-1. For each deprecated or removed symbol, grep ALL docs/**/*.md files for references
+1. For each deprecated or removed symbol, grep ALL Markdown files under `{doc_repo_path}` for references
 2. If a code example uses a symbol that was listed under `### Removed` in any
    CHANGELOG version up to and including the current version → critical
 3. If a code example uses a symbol listed under `### Deprecated` → warning

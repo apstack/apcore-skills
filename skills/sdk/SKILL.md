@@ -22,7 +22,7 @@ The first user-visible action of this skill should be either (a) the output of t
 
 ---
 
-Bootstrap a new apcore project in a new language. The project type is auto-discovered from the reference implementation — no hardcoded type list.
+Bootstrap a new apcore project in a new language. The project type is `core` or `kit` and follows the reference implementation.
 
 ## Sub-agent Dispatch Policy
 
@@ -57,7 +57,7 @@ Bootstrap a new apcore project in a new language. The project type is auto-disco
 
 ## When to Use
 
-- Adding a language package to Core or an existing Surface component
+- Adding a language package to Core or APCore Kit
 - Re-scaffolding an existing project that needs restructuring
 
 ## Command Format
@@ -69,15 +69,15 @@ Bootstrap a new apcore project in a new language. The project type is auto-disco
 | Parameter | Required | Default | Description |
 |-----------|----------|---------|-------------|
 | `<language>` | Yes | — | Language directory recognized by discovery, e.g.  `rust`, `typescript`, `python` |
-| `--type` | No | `core` | Component: `core`, `mcp`, `a2a`, `cli`, or `toolkit`. |
+| `--type` | No | `core` | Project type: `core` or `kit`. A Kit package is one unified language package containing Core re-export plus Toolkit, MCP, A2A, and CLI modules. |
 | `--ref` | No | auto-detect | Reference implementation to extract API from |
 
 **Example:**
 ```
-/apcore-skills:sdk rust --type mcp
-→ Discovers apcore-mcp-python as reference
-→ Extracts API contract (server/, auth/, adapters/, converters/, cli, explorer)
-→ Scaffolds apcore-surfaces/mcp/rust/ (target ID apcore-mcp-rust)
+/apcore-skills:sdk rust --type kit
+→ Discovers apcore-kit-python as reference
+→ Extracts the unified APCore Kit API contract (core re-export, config, runtime, ops, toolkit, packs, app, mcp, a2a, cli)
+→ Scaffolds apcore-kit/rust/ (target ID apcore-kit-rust)
 ```
 
 ## Context Management
@@ -116,29 +116,32 @@ Parse `$ARGUMENTS`:
 1. Extract `<language>` and `--type` (`core` by default). Use a language key
    recognized by shared discovery. Normalize aliases such as `python` → `py`
    and `ts` → `typescript` before choosing the directory or target ID.
-2. Resolve the selected component's documentation record from `repos[]` and
+2. Resolve the selected project's documentation record from `repos[]` and
    use its `path` as `spec_root` and its `git_root` as the owning checkout.
-   If the component record is missing, report which checkout or spec must be
-   present before bootstrapping.
+   If the record is missing, report which checkout or spec must be present
+   before bootstrapping.
 
-   | Component | Path relative to ecosystem root | Target ID |
-   |---|---|---|
-   | Core | `apcore/<lang>/` | `apcore-<lang>` |
-   | MCP, A2A, CLI, Toolkit | `apcore-surfaces/<component>/<lang>/` | `apcore-<component>-<lang>` |
+   | Project | Documentation target | Path relative to ecosystem root | Target ID |
+   |---|---|---|---|
+   | Core | `apcore` | `apcore/<lang>/` | `apcore-<lang>` |
+   | APCore Kit | `apcore-kit` | `apcore-kit/<lang>/` | `apcore-kit-<lang>` |
 
-   Set `target-path` to `<spec_root>/<lang>` and use `git rev-parse --show-toplevel`
-   from the component to confirm its owning checkout.
+   Set `target-path` to the language package directory: `apcore/<lang>/` for
+   Core or `apcore-kit/<lang>/` for Kit. Core's `spec_root` is `apcore/`; Kit's
+   `spec_root` is `apcore-kit/docs/`. Use `git rev-parse --show-toplevel` from
+   the owning checkout to confirm `git_root`.
 3. Resolve `--ref` as a discovered package ID or the path of a discovered
-   package in this component. If omitted, resolve `cwd_repo.name` in `repos[]`
+   package in this project. If omitted, resolve `cwd_repo.name` in `repos[]`
    and prefer that package when its record shares the same `spec_root` and
-   differs from the target. Otherwise
-   use its configured reference or the component's Python package. If neither
-   is suitable, select another discovered implementation of the component.
-   Resolve `ref_path` from the selected record's `path`.
+   differs from the target. Otherwise use its configured reference
+   (`reference_sdk` or `reference_kit`, depending on `--type`) or the project's
+   Python package, then another discovered implementation. Resolve `ref_path`
+   from the selected record's `path`.
 
 **Data flow:** Step 1 adds `lang`, `type`, `spec_root`, `git_root`, `ref_path`,
-`ref-repo-name`, `target-repo-name`, `target-path`, and the component's
-`conformance_path` from its discovery record.
+`ref-repo-name`, `target-repo-name`, `target-path`, `feature_specs_dir`
+(`{spec_root}/docs/features/` for Core or `{spec_root}` for Kit), and the
+project's `conformance_path` from its discovery record.
 
 Check if target directory already exists:
 - If exists with source files: warn and ask — "Update scaffolding" / "Use as-is" / "Cancel"
@@ -206,15 +209,19 @@ After sub-agent completes, rerun discovery. The new target ID must resolve to
 
 ### Step 5: Generate Feature Specs
 
-Check if feature specs already exist at `{spec_root}/docs/features/*.md`.
+Check if feature specs already exist:
+- Core: `{spec_root}/docs/features/*.md`
+- Kit: `{spec_root}/{mcp,a2a,cli,toolkit}/features/*.md` and `{spec_root}/spec/*.md`
 
 If they exist:
 - Link to them via `.code-forge.json` configuration
-- Display: `Feature specs found: {N} specs in {spec_root}/docs/features/`
+- Display: `Feature specs found: {N} specs in {feature_specs_dir}/`
 
 If they don't exist:
 - Extract module list from the API contract
-- Generate shared feature specs at `{spec_root}/docs/features/`:
+- Generate shared feature specs at `{spec_root}/docs/features/` for Core or
+  `{spec_root}/spec/` for Kit (and under `{spec_root}/<component>/features/` for
+  component-specific specs):
   - One per module (executor, registry, schema, etc.)
   - Each spec contains:
     - Module purpose
@@ -234,7 +241,7 @@ If they don't exist:
 ### Step 6: Generate .code-forge.json
 
 Create a package-local relative symlink `{target-path}/.apcore-specs` pointing
-to `{spec_root}/docs/features/`. Preserve a pre-existing link if it already
+to `{feature_specs_dir}/`. Preserve a pre-existing link if it already
 points there. This lets code-forge resolve the shared files through a relative
 input path accepted by its directory validator.
 
@@ -247,7 +254,7 @@ Write `{target-path}/.code-forge.json`:
     "output": "planning/"
   },
   "port": {
-    "source_docs": "{relative-path-to-component-spec-root}",
+    "source_docs": "{relative-path-to-spec-root}",
     "reference_impl": "{relative-path-to-ref}",
     "target_lang": "{lang}"
   },
@@ -347,7 +354,7 @@ Parse the saved report for:
 
 #### 9.5.2 Tester Run
 
-Run when the component has a discovered conformance suite. Use both package IDs to compare the same cases:
+Run when the project has a discovered conformance suite. Use both package IDs to compare the same cases:
 
 ```
 /apcore-skills:tester {target-repo-name} {ref-repo-name} --mode run --category conformance --save {ecosystem_root}/sdk-bootstrap-tester-{target-repo-name}.md

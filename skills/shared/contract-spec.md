@@ -183,10 +183,10 @@ spec_contracts[scope][symbol] = {
 ```
 
 Where:
-- `scope` ∈ {`core`, `mcp`, `a2a`, `toolkit`, …} — the doc-repo group the Contract was parsed from
+- `scope` ∈ {`core`, `kit`, …} — the spec-root group the Contract was parsed from
 - `symbol` = canonical `ClassName.method_name` (snake_case method, PascalCase class)
 
-Skills consuming spec contracts (audit D10, sync Step 4B, tester Step 1.3) MUST use this two-level keying. A single-level flat `spec_contracts[symbol]` is a bug — it breaks cross-scope isolation (e.g., `Registry.register` exists with different contracts in `core` and `mcp`).
+Skills consuming spec contracts (audit D10, sync Step 4B, tester Step 1.3) MUST use this two-level keying. A single-level flat `spec_contracts[symbol]` is a bug — it breaks cross-scope isolation (e.g., a method name exists with different contracts in Core and Kit).
 
 #### Interaction with Algorithm Sections
 

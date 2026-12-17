@@ -53,13 +53,13 @@ Comprehensive consistency audit across all apcore ecosystem repositories.
 ## Command Format
 
 ```
-/apcore-skills:audit [--repo <target-id> | --scope core|mcp|integrations|all] [--fix] [--deep-chain on|off] [--strict] [--save report.md]
+/apcore-skills:audit [--repo <target-id> | --scope core|kit|integrations|all] [--fix] [--deep-chain on|off] [--strict] [--save report.md]
 ```
 
 | Flag | Default | Description |
 |------|---------|-------------|
-| `--repo` | — | Primary target ID from discovery, for example `apcore-mcp-rust`. Applies the same dimension and peer rules as the CWD target. |
-| `--scope` | **cwd** | Which group: `core`, `mcp`, `integrations`, `all` per `shared/ecosystem.md` §0.3. When both selectors are omitted, resolve the primary target from CWD. |
+| `--repo` | — | Primary target ID from discovery, for example `apcore-kit-rust`. Applies the same dimension and peer rules as the CWD target. |
+| `--scope` | **cwd** | Which group: `core`, `kit`, `integrations`, `all` per `shared/ecosystem.md` §0.3. When both selectors are omitted, resolve the primary target from CWD. |
 | `--fix` | off | Auto-fix issues where safe |
 | `--deep-chain` | **`off`** | Cross-language deep-chain analysis (D11). Set `--deep-chain on` to enable. **Off by default**: D11 delegates to `sync` Step 4C, which spawns one sub-agent per logical module — 22 on `apcore/`, an estimated ~4.4 M tokens cold, an order of magnitude more than every other dimension combined. Enable it deliberately, scoped: `--deep-chain on` plus sync's `--modules`. What you lose by leaving it off is chain-level divergence only — **D10 still compares declared contract shape on every run**, and on this ecosystem D10 alone produced 331 divergences including 10 criticals. Same spelling and default as `apcore-skills:sync --deep-chain`, deliberately: D11 *is* sync's Step 4C. |
 | `--strict` | off (lean mode) | Re-enable noise-prone finding classes that are suppressed by default. By default the audit suppresses language-idiom downgrades (`defensive-depth`, `error-class-name-only`, `async-no-work`, `constructor-name-idiom`, `type-wrapping`), D2 style-only nits (clippy lints whose suggestion is just `allow(...)` or rename-for-idiom), and findings tagged `[verify-spec-first]` (where the audit cannot independently determine which spec interpretation is authoritative). Pass `--strict` before a release audit when you want the full surface. **Real bugs are never suppressed** — `critical`/`blocker` findings, spec violations, dead code (D9), and API surface gaps (D1) always surface regardless of this flag. |
@@ -152,12 +152,11 @@ Step 1.2. Otherwise:
    to pick a discovered ID or `all`. If the user picks `all`, set `scope = all`
    and use Step 1.2.
 2. For a resolved primary target, set `scope = target:<id>` using its discovered
-   ID, for example `target:apcore-mcp-rust`. Use this value in both the scope
+   ID, for example `target:apcore-kit-rust`. Use this value in both the scope
    display and the saved report. Apply these audit dimensions to the primary
    target and any applicable peers:
    - `core-sdk` repo → audit this repo + sibling core-sdks in the same sync group, dimensions D1-D3, D5-D6, D8-D10 (D10 needs ≥2 repos in the same group to compare)
-   - `mcp-bridge` repo → audit this repo + sibling mcp-bridges, dimensions D1-D3, D5-D6, D8-D10
-   - `a2a-bridge`, `cli`, or `toolkit` package → use the same dimensions and include peers sharing its `spec_root` when available
+   - `kit-sdk` repo → audit this repo + sibling kit-sdks, dimensions D1-D3, D5-D6, D8-D10
    - `integration` repo → audit this repo, dimensions D2-D10. For D10, auto-pull in the relevant core SDK (matching the integration's language — e.g., django-apcore → apcore-python; nestjs-apcore → apcore-typescript) AND the `apcore/` doc repo as **read-only peers** for the Consumer Contract Check (Step 4 of the D10 prompt). Dimensions D2–D9 still apply only to the integration repo itself.
    - `protocol`/`docs-site` repo → audit documentation dimensions (D4) and bloat (D9) for this repo
    - `shared-lib`/`tooling` repo → audit D2 (naming), D4 (docs), D5 (tests), D8 (structure), D9 (bloat) for this repo
@@ -168,18 +167,18 @@ Step 1.2. Otherwise:
 | Scope | Repos | Dimensions |
 |---|---|---|
 | `core` | Core SDKs + `apcore/` doc repo | D1-D3, D5-D6, D8-D11 (D4 covers `apcore/` only) |
-| `mcp` | MCP bridges + their component spec root | D1-D3, D5-D6, D8-D11 (D4 covers the MCP spec root only) |
+| `kit` | APCore Kit SDKs + `apcore-kit` docs target | D1-D3, D5-D6, D8-D11 (D4 covers `apcore-kit/docs/` only) |
 | `integrations` | Framework integrations + auto-pulled core SDKs (per-integration language) + `apcore/` doc repo as read-only peers | D2-D9 on integration repos; **D10 Consumer Contract Check** verifies each integration uses its matching core SDK per the core SDK's current Contract. **D11 skipped** (integrations are single-language; no cross-language chain to diff). |
 | `all` | All targets | All applicable dimensions, including D11 within eligible peer groups |
 
 Resolve implementation directories from `repos[].path` and the corresponding
 specification from `repos[].spec_root`. For ecosystem-wide checks keep each
-component's peer group and specification together.
+peer group and its shared specification together.
 
 **D9 (Bloat & Redundancy) is always included.** It applies to every scope and every repo type — it is the apcore ecosystem's primary defense against the additive bias of skill-driven feature work.
 
 **D10 (Contract Parity) is included in two modes:**
-1. **Parity mode** — runs whenever ≥2 same-type repos are in scope (e.g., multiple core SDKs, multiple MCP bridges). Detects intent divergence across language implementations — the bug class where public signatures match but logic/purpose differs (e.g., one SDK validates inputs and the other doesn't; one emits an event and the other doesn't; one is thread-safe and the other isn't).
+1. **Parity mode** — runs whenever ≥2 same-type repos are in scope (e.g., multiple core SDKs, multiple Kit SDKs). Detects intent divergence across language implementations — the bug class where public signatures match but logic/purpose differs (e.g., one SDK validates inputs and the other doesn't; one emits an event and the other doesn't; one is thread-safe and the other isn't).
 2. **Consumer Contract mode** — runs whenever at least one `integration` repo is in scope. The audit auto-pulls the matching core SDK (by language) and the `apcore/` doc repo as read-only peers, then verifies each integration uses the core SDK per its current Contract (input completeness, error handling, thread-safety assumption, deprecated API usage). See `references/dimension-prompts.md` D10 Step 4.
 
 Both modes can run in the same audit invocation — a `--scope all` run exercises both. When the current scope has only 1 same-type repo AND no integrations, D10 is skipped with an INFO finding.

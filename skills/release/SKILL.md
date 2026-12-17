@@ -61,20 +61,20 @@ Execute a coordinated release across multiple apcore ecosystem repositories.
 ## When to Use
 
 - Releasing a new version of core SDKs (both Python and TypeScript together)
-- Releasing a new version of MCP bridges (both together)
+- Releasing a new version of APCore Kit SDKs (all languages together)
 - Releasing an integration update
 - Coordinated ecosystem-wide release
 
 ## Command Format
 
 ```
-/apcore-skills:release <version> [--scope core|mcp|integrations|all] [--dry-run]
+/apcore-skills:release <version> [--scope core|kit|integrations|all] [--dry-run]
 ```
 
 | Parameter | Required | Default | Description |
 |-----------|----------|---------|-------------|
-| `<version>` | Yes | — | Target version (e.g., `0.9.0`, `1.0.0`) |
-| `--scope` | No | **cwd** | Which repos to release. **If omitted, defaults to the current working directory's repo only.** Use `--scope core\|mcp\|all` for group release. |
+| `<version>` | Yes | — | Target version (e.g., `0.9.0`, `1.0.0`). For a multi-language `--scope kit` release, Kit SDKs are independently versioned — ask for a version per selected `apcore-kit-<lang>` target instead of applying one version to all (a supplied `<version>` pre-fills only a single-language selection). |
+| `--scope` | No | **cwd** | Which repos to release. **If omitted, defaults to the current working directory's repo only.** Use `--scope core\|kit\|all` for group release. |
 | `--dry-run` | No | off | Show what would change without making changes |
 
 ## Workflow
@@ -110,7 +110,7 @@ Parse `$ARGUMENTS`:
 2. A buildable target selects that package only. For a protocol or docs target,
    ask the user to choose a buildable package or request a group with `--scope`.
    If `cwd_repo` is null, ask which discovered buildable target to release.
-3. Display: "Release scope: {repo-name} (from CWD). Use --scope core|mcp|integrations|all for group release."
+3. Display: "Release scope: {repo-name} (from CWD). Use --scope core|kit|integrations|all for group release."
 
 **If `--scope` IS specified:** use explicit scope.
 
@@ -120,15 +120,17 @@ Parse `$ARGUMENTS`:
 |---|---|
 | (cwd default) | Only the CWD repo |
 | `core` | All core SDKs |
-| `mcp` | All MCP bridges |
+| `kit` | APCore Kit SDKs (`apcore-kit-<lang>`); each language is versioned and released independently, so ask which SDKs to include and the target version for each |
 | `integrations` | Use `AskUserQuestion` to select which integrations |
 | `all` | All buildable targets (use `AskUserQuestion` to confirm version per component and for independent targets) |
 
 For each selected target record its `name`, package `path`, `git_root`, package
 path relative to `git_root`, intended version, and `release_tag_prefix` from
 Step 0. Form the tag as `<release_tag_prefix><version>`, for example
-`core/python/v0.34.0` or `mcp/typescript/v0.24.0`. A missing monorepo prefix
-requires a valid package-local `.unirelease.toml` before the release proceeds.
+`core/python/v0.34.0` or `kit/typescript/v0.3.0`. `apcore-kit/<lang>/` packages
+default to the `kit/<lang>/v` prefix when no package-local `.unirelease.toml`
+is present; any other missing monorepo prefix requires a valid package-local
+`.unirelease.toml` before the release proceeds.
 Group targets by `git_root` for Git operations. Keep the tag and version
 alongside the target ID for all later steps.
 
@@ -385,10 +387,10 @@ Display preview of each CHANGELOG entry for user review.
 
 ### Step 5: Cross-Repo Dependency Updates (Parallel Sub-agents — One per Integration)
 
-**Skip condition:** If `--scope integrations` (only integration repos in this release, no core SDKs or MCP bridges), skip this step entirely and note: "Dependency versions unchanged — core SDKs/MCP bridges not part of this release."
+**Skip condition:** If `--scope integrations` (only integration repos in this release, no core SDKs or Kit SDKs), skip this step entirely and note: "Dependency versions unchanged — core SDKs/Kit SDKs not part of this release."
 
 For integrations in the pre-flighted dependency plan that depend on Core SDKs
-or MCP bridges being released, spawn one `Agent(subagent_type="general-purpose")`
+or Kit SDKs being released, spawn one `Agent(subagent_type="general-purpose")`
 per integration. Match each dependency to the released package's language and
 target version.
 
@@ -404,8 +406,8 @@ The core SDK version has been bumped to {new_version}.
    - TypeScript: dependencies, peerDependencies, devDependencies
 3. Update version constraints:
    - apcore>={old} → apcore>={new_version}
-   - apcore-mcp>={old} → apcore-mcp>={new_version}
-   - (and any other apcore-* packages)
+   - apcore-kit>={old} → apcore-kit>={new_version}
+   - (and any other apcore-* / apcore-kit packages)
 
 {If dry-run:} Do NOT modify any files. Just report what would change.
 
@@ -469,7 +471,7 @@ For selected packages with `conformance_path`, call
 Pass the IDs as separate positional arguments. Tester runs their native
 fixture-driven tests against each package's shared suite. A failing assertion,
 behavioral divergence, or unavailable suite for a selected package blocks its
-release. Treat a missing Core or Surface fixture path as an unavailable suite.
+release. Treat a missing Core or Kit fixture path as an unavailable suite.
 Report unverified per-case evidence separately.
 
 Display results:

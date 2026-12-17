@@ -10,7 +10,7 @@ description: >
   PROTOCOL_SPEC, README, examples, tests) is internally consistent and free of contradictions.
   Includes cross-language example scenario coverage and test scenario coverage comparison.
   Optionally hands off behavioral equivalence to the `tester` skill.
-  Covers Core SDKs and Surface packages.
+  Covers Core SDKs and Kit packages.
 instructions: >
   Each target's discovered spec_root is its specification authority.
   Phase A MUST complete before Phase B begins — Phase B uses Phase A's verified
@@ -86,7 +86,7 @@ Unified consistency verification across all apcore ecosystem documentation and i
 ## Command Format
 
 ```
-/apcore-skills:sync [repo1,repo2,...] [--skip-docs] [--fix] [--scope core|mcp|integrations|all] [--lang python,typescript,...] [--internal-check none|contract|skeleton|behavior] [--deep-chain on|off] [--modules mod1,mod2,...] [--strict] [--no-cache] [--save]
+/apcore-skills:sync [repo1,repo2,...] [--skip-docs] [--fix] [--scope core|kit|integrations|all] [--lang python,typescript,...] [--internal-check none|contract|skeleton|behavior] [--deep-chain on|off] [--modules mod1,mod2,...] [--strict] [--no-cache] [--save]
 ```
 
 | Argument / Flag | Default | Description |
@@ -94,7 +94,7 @@ Unified consistency verification across all apcore ecosystem documentation and i
 | positional repos | — | Comma-separated repo names to sync. See **Positional Repo Arguments** below. |
 | `--skip-docs` | off (docs are audited) | Skip **Phase B** — the documentation-consistency pass (Step 6: one sub-agent per doc repo + one per impl repo). Use it when you changed code and not docs. **It is a minor cost lever, not the cheap-run switch**: it drops R+1 sub-agents (4 on core scope) while `--deep-chain off` drops one per module (22 on `apcore/`). Reach for `--deep-chain off` first. |
 | `--fix` | off | Auto-fix safe issues (naming, mechanical symbols/derives, doc references) — defers non-trivial missing APIs/behavior to manual review instead of generating hollow `TODO` stubs |
-| `--scope` | **cwd** | Which group: `core`, `mcp`, `integrations`, `all`. Values are the shared scope vocabulary from `shared/ecosystem.md` §0.3 — identical across every skill in this plugin. **If omitted and no positional repos, defaults to the current working directory's repo only.** `integrations` runs the documentation pass only: integration repos have no protocol spec to compare against, so Phase A is N/A for them (Step 1.2) — this is the same routing sync already applies when CWD is an integration repo, not a special case of the flag. |
+| `--scope` | **cwd** | Which group: `core`, `kit`, `integrations`, `all`. Values are the shared scope vocabulary from `shared/ecosystem.md` §0.3 — identical across every skill in this plugin. **If omitted and no positional repos, defaults to the current working directory's repo only.** `integrations` runs the documentation pass only: integration repos have no protocol spec to compare against, so Phase A is N/A for them (Step 1.2) — this is the same routing sync already applies when CWD is an integration repo, not a special case of the flag. |
 | `--lang` | all discovered | Comma-separated list of languages to compare |
 | `--internal-check` | `contract` | Internal consistency tier. `none` = public API only. `contract` = **DEFAULT** — also compare behavioral contracts (inputs validation, errors raised, side-effect order, return shape, properties) via Step 4B, static. `skeleton` = contract + algorithm checkpoint sequences (Step 4A, static, requires source instrumentation). `behavior` = all static tiers + hand off to `tester` skill for runtime behavioral equivalence (Step 7.5, dynamic). Higher tiers include lower tiers. Function-level (helper) identity is intentionally NOT supported — see Anti-Rationalization Table. |
 | `--deep-chain` | **`off`** | Cross-language deep-chain analysis (Step 4C). Set `--deep-chain on` to enable. **It is off by default because it is the most expensive operation in this plugin by an order of magnitude**: one sub-agent per logical module, each reading all N languages' source for that module and expanding call graphs — 22 modules on `apcore/`, an estimated ~4.4 M tokens for a cold run, roughly 3× everything else a full sync does combined. Turning it on for the whole ecosystem is a deliberate investigation, not a routine check; pair it with `--modules` (`--deep-chain on --modules=registry-system,core-executor` ≈ 2–3 agents). What you give up by leaving it off is **chain-level** divergence only — 4B still compares declared contract shape on every run at no extra sub-agent cost. |
@@ -143,8 +143,8 @@ the documentation pass.
 /apcore-skills:sync apcore
 ```
 A single repo name triggers **smart expansion** based on the repo's type:
-- A Core protocol or Surface documentation target → include that target and all discovered implementations sharing its `spec_root`.
-- A Core SDK or Surface package → include that package and its documentation target.
+- A Core protocol or Kit documentation target → include that target and all discovered implementations sharing its `spec_root`.
+- A Core SDK or Kit SDK → include that package and its documentation target.
 - `integration` repo → Phase A N/A, Phase B only on this repo
 - `shared-lib` or `tooling` repo → Phase B only on this repo
 
@@ -154,12 +154,16 @@ Display: `"Scope: {repo-names} (from positional args)"`
 
 ## Documentation and Implementation Repo Mapping
 
-Each component has one specification root and one or more language packages:
+Each scope group has one specification root and one or more language packages:
 
 | Scope | Documentation Repo | Contents | Implementation Repos |
 |-------|-------------------|----------|---------------------|
 | `core` | `apcore/` | Protocol spec and feature specs | `apcore/<lang>/` |
-| `mcp`, `a2a`, `cli`, `toolkit` | `apcore-surfaces/<component>/` | Component specs | `apcore-surfaces/<component>/<lang>/` |
+| `kit` | `apcore-kit/docs/` | Kit component and layer specs | `apcore-kit/<lang>/` |
+
+`apcore-kit` ships one unified package per language containing Toolkit, MCP, A2A,
+and CLI. Each surface's specs live under `apcore-kit/docs/<component>/` and its
+fixtures under `apcore-kit/conformance/<component>/`.
 
 Implementation repos contain only code and a README. They do NOT contain PRD/SRS/Tech Design/Test Plan/Feature Specs — those live exclusively in the documentation repo.
 
@@ -253,8 +257,8 @@ Parse `$ARGUMENTS` for all flags and positional repo names. Determine:
 **If `--scope` is NOT specified:**
 1. Use Step 0's `cwd_repo` and resolve `cwd_repo.name` in `repos[]`.
 2. Apply the same expansion as a single positional target:
-   - Core SDK or Surface package → include this package and its specification.
-   - Core protocol or Surface documentation target → include all packages sharing its specification.
+   - Core SDK or Kit SDK → include this package and its specification.
+   - Core protocol or Kit documentation target → include all packages sharing its specification.
    - If it's an `integration` repo → Phase A is N/A (integrations don't have a protocol spec to compare against), run Phase B only on this repo
    - If it's a `shared-lib` or `tooling` repo → run Phase B only on this repo (no spec to compare against)
    - If CWD is not inside any discovered repo → use `AskUserQuestion` to ask: "CWD is not an apcore repo. Which repo do you want to sync?" with options from `repos[]` names + "All repos (full ecosystem scan)"
@@ -264,9 +268,9 @@ Parse `$ARGUMENTS` for all flags and positional repo names. Determine:
 
 #### 1.2 Resolve Repos
 
-For each component, resolve `doc_repo` from the package's `spec_root` and
+For each scope group, resolve `doc_repo` from the package's `spec_root` and
 `impl_repos[]` from the selected records' `path` values. Report a missing
-specification for that component and use the applicable implementation-only checks.
+specification for that group and use the applicable implementation-only checks.
 
 **Single-SDK handling:** If a scope group contains fewer than 2 implementation repos:
 - Skip cross-implementation comparison for that group
@@ -446,8 +450,11 @@ compares against.**
 **3.1 Build the index (cheap, no file bodies).**
 
 ```
-grep -n '^## Contract: ' {doc_repo_path}/docs/features/*.md
-grep -n '^## '           {doc_repo_path}/PROTOCOL_SPEC.md
+grep -n '^## Contract: ' {doc_repo_path}/docs/features/*.md      # Core
+grep -rn '^## Contract: ' {doc_repo_path}/mcp/features \
+  {doc_repo_path}/a2a/features {doc_repo_path}/cli/features \
+  {doc_repo_path}/toolkit/features {doc_repo_path}/spec       # Kit
+grep -n '^## '           {doc_repo_path}/PROTOCOL_SPEC.md        # Core only
 ```
 
 Store `spec_index`:
@@ -479,10 +486,10 @@ Step 3 leaves in context.**
 3. `## Contract:` blocks are **not** parsed here — only indexed (3.1). Step 4's per-module loop parses each block per `shared/contract-spec.md` into `{inputs[], preconditions[], side_effects[], postconditions[], errors[], returns, properties{}}` when it slices that module, and discards it after. Holding all 140 parsed contracts at once is ~250 KB and defeats the point of the index.
 4. If `{doc_repo_path}/docs/spec/type-mapping.md` exists — load cross-language type mappings (small, load fully)
 
-**For a Surface specification root (e.g. `apcore-surfaces/mcp/`):**
-1. Scan `{doc_repo_path}/docs/features/*.md` — extract per-feature API definitions, `## Algorithm` checkpoint sections, **and `## Contract:` behavioral contract sections**
-2. If `{doc_repo_path}/docs/tech-design.md` exists — extract internal interface contracts
-3. If a protocol or spec file exists — extract the API contract
+**For the APCore Kit specification root (`apcore-kit/docs/`):**
+1. Scan `{doc_repo_path}/mcp/features/*.md`, `{doc_repo_path}/a2a/features/*.md`, `{doc_repo_path}/cli/features/*.md`, `{doc_repo_path}/toolkit/features/*.md`, and `{doc_repo_path}/spec/*.md` — extract per-feature API definitions, `## Algorithm` checkpoint sections, **and `## Contract:` behavioral contract sections**
+2. If component SRS or tech-design files exist (`mcp/srs-apcore-mcp.md`, `mcp/tech-design-apcore-mcp.md`, `cli/srs.md`, `cli/tech-design.md`, `a2a/spec/*.md`, `packs/srs.md`, `packs/tech-design.md`), extract internal interface contracts
+3. If protocol or spec files exist (`spec/*.md`, `packs/*.md`), extract the API contract
 
 Store as:
 - `spec_index` — the index from 3.1. **This is the only spec artefact that persists across the whole run.**
@@ -813,7 +820,7 @@ Step 4C fills this gap by dispatching **one sub-agent per logical module** that 
 
 ##### 4C.1 Enumerate Modules
 
-Derive the list of logical modules to analyze. Each module corresponds to one `## Feature:` block in the documentation repo (i.e., one file under `{doc_repo}/docs/features/*.md`). For each feature spec file:
+Derive the list of logical modules to analyze. Each module corresponds to one `## Feature:` block in the documentation repo (i.e., one file under `{doc_repo}/docs/features/*.md` for Core, or `{doc_repo}/{mcp,a2a,cli,toolkit}/features/*.md` for Kit). For each feature spec file:
 
 1. Parse the frontmatter / heading to extract the logical module name (e.g., `registry`, `executor`, `config`, `middleware`)
 2. Resolve **module name → symbols → source files per language**:
@@ -990,7 +997,7 @@ skills and are routinely invoked separately.
 > content hash, `symbol -> [(document, line)]`. Worth doing when either side's indexing
 > cost is measured; not worth guessing at before that.
 
-Phase B runs ONLY after Phase A completes, and **cannot be run on its own** for `core` / `mcp` scope: half of it checks each repo's README and examples against `verified_api` (Step 4.4), which only a Phase A run in the same invocation produces. Comparing docs against other docs without that baseline is circular. There is no flag to request Phase B alone, and resuming it from a previous run's `verified_api` is not implemented.
+Phase B runs ONLY after Phase A completes, and **cannot be run on its own** for `core` / `kit` scope: half of it checks each repo's README and examples against `verified_api` (Step 4.4), which only a Phase A run in the same invocation produces. Comparing docs against other docs without that baseline is circular. There is no flag to request Phase B alone, and resuming it from a previous run's `verified_api` is not implemented.
 
 The `integrations` scope is the one exception, and it is not a counter-example: integration repos have no protocol spec, so Phase A is N/A for them (Step 1.2) and only check 1 below — doc-internal consistency, which needs no `verified_api` — applies.
 
@@ -1210,7 +1217,7 @@ Implementation repos:
     Tests: 287/287 ✓
     Files: 8 changed
     Manual review: {count} deferred items (non-trivial missing APIs/scenarios, deep-chain findings)
-  apcore-mcp-typescript: Phase A: 1 naming fix | Phase B: 0 readme, 0 example, 1 test fix
+  apcore-kit-typescript: Phase A: 1 naming fix | Phase B: 0 readme, 0 example, 1 test fix
     Tests: 112/112 ✓
     Files: 2 changed
     Manual review: none

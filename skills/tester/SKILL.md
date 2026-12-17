@@ -3,7 +3,7 @@ name: tester
 description: >
   Spec-driven test generation and cross-language test verification for the apcore
   ecosystem. Reads the authoritative spec for each project type (PROTOCOL_SPEC.md for
-  core, SRS/Tech Design for MCP/A2A/CLI, feature specs for toolkit) to generate test
+  core, Kit component SRS/Tech Design/feature specs for APCore Kit) to generate test
   cases, runs them across all language implementations in parallel, and reports behavioral
   inconsistencies. Acts as the ecosystem's quality gatekeeper — audit checks static
   consistency, tester checks runtime correctness.
@@ -123,8 +123,8 @@ Step 0 (ecosystem) → Step 1 (parse args + load specs + load Contracts + load c
 **If no positional repos specified:**
 1. Detect CWD repo from `cwd_repo` (Step 0)
 2. Scope by CWD repo type:
-   - Core SDK or Surface package → test only this package.
-   - Core protocol or Surface documentation target → test the implementations that share its `spec_root`.
+   - Core SDK or Kit SDK → test only this package.
+   - Core protocol or Kit documentation target → test the implementations that share its `spec_root`.
    - Integration or other independent implementation → test only this target and use its own documentation.
    - CWD not an apcore repo → use `AskUserQuestion` to ask which repos to test
 3. Display: "Test scope: {repo-names} (from CWD). Specify repos explicitly for different scope."
@@ -139,25 +139,21 @@ independent project. A monorepo package with a missing `spec_root` yields
 | Target Type | Spec Files (search in order, relative to the resolved spec root) |
 |---|---|
 | `core-sdk` | `PROTOCOL_SPEC.md`, `docs/features/*.md` |
-| `mcp-bridge` | `docs/srs-apcore-mcp.md`, `docs/tech-design-apcore-mcp.md`, `docs/features/*.md`, `docs/examples-spec.md` |
-| `a2a-bridge` | `docs/spec/*.md`, `docs/features/*.md` |
-| `toolkit` | `docs/features/*.md` and the component's normative requirements and design docs |
-| `cli` | `docs/srs.md`, `docs/tech-design.md`, `docs/features/*.md` |
+| `kit-sdk` | `mcp/srs-apcore-mcp.md`, `mcp/tech-design-apcore-mcp.md`, `mcp/features/*.md`, `mcp/examples-spec.md`, `a2a/spec/*.md`, `a2a/features/*.md`, `cli/srs.md`, `cli/tech-design.md`, `cli/features/*.md`, `toolkit/features/*.md`, `spec/*.md`, `packs/*.md` |
 | Other independent targets | `docs/features/*.md`, then project-specific docs |
 
 If no applicable spec files exist, emit `SPEC_MISSING` and skip clause generation
 for that target. Existing tests and conformance can still run.
 
-**If `--spec` is specified:** filter to only feature specs matching the name (e.g., `--spec executor` → only `docs/features/*executor*.md` or SRS sections about executor).
+**If `--spec` is specified:** filter to only feature specs matching the name (e.g., `--spec executor` → only `{mcp,a2a,cli,toolkit}/features/*executor*.md` / `docs/features/*executor*.md` or SRS sections about executor).
 
 Display:
 ```
 Spec sources resolved:
-  apcore-python         → apcore/PROTOCOL_SPEC.md + 10 feature specs
-  apcore-mcp-python     → apcore-surfaces/mcp/docs/srs-apcore-mcp.md + tech-design
-  apcore-a2a-python     → apcore-surfaces/a2a/docs/spec/ + 10 feature specs
-  apcore-toolkit-python → apcore-surfaces/toolkit/docs/features/ (6 specs)
-  apcore-cli-python     → apcore-surfaces/cli/docs/srs.md + tech-design + 9 feature specs
+  apcore-python      → apcore/PROTOCOL_SPEC.md + 10 feature specs
+  apcore-kit-python  → apcore-kit/docs/{mcp,a2a,cli,toolkit}/... + spec/ + packs/
+  apcore-kit-rust    → apcore-kit/docs/{mcp,a2a,cli,toolkit}/... + spec/ + packs/
+  apcore-kit-typescript → apcore-kit/docs/{mcp,a2a,cli,toolkit}/... + spec/ + packs/
 ```
 
 #### 1.3 Extract Testable Clauses from Specs
@@ -171,8 +167,8 @@ For each resolved spec file, extract testable clauses. Two complementary sources
 | `PROTOCOL_SPEC.md` | Scan for RFC 2119 keywords (MUST/SHALL/SHOULD). Each keyword sentence = 1 clause. |
 | `srs.md` / `srs-*.md` | Scan for requirement IDs (e.g., `REQ-xxx`, `FR-xxx`, `NFR-xxx`) and their descriptions. Each requirement = 1 clause. |
 | `tech-design.md` / `tech-design-*.md` | Scan for interface definitions, method signatures, and behavioral descriptions in API sections. Each interface method + its described behavior = 1 clause. |
-| `docs/features/*.md` | Scan for behavioral descriptions, acceptance criteria, and expected outcomes. Each distinct behavior = 1 clause. |
-| `docs/spec/*.md` | Same as PROTOCOL_SPEC — scan for RFC 2119 keywords. |
+| `{mcp,a2a,cli,toolkit}/features/*.md` / `docs/features/*.md` | Scan for behavioral descriptions, acceptance criteria, and expected outcomes. Each distinct behavior = 1 clause. |
+| `spec/*.md` / `docs/spec/*.md` | Same as PROTOCOL_SPEC — scan for RFC 2119 keywords. |
 
 **B) `## Contract:` block clauses (PRIMARY source when present — see `shared/contract-spec.md`):**
 
@@ -241,11 +237,14 @@ If a feature spec defines a public method but has **no `## Contract:` block**, D
 
 #### 1.4 Load Shared Conformance Fixtures
 
-For each selected package, use its discovered `conformance_path`. Index each
-unique suite once and associate it with the packages that share that path. Read
-the suite's `README.md` and fixture schema when present, then inventory its JSON fixtures under
-`fixtures/`. Use the suite's documented case layout and existing test drivers.
-Only run YAML inputs when an existing driver uses them as test data.
+For each selected package, use its discovered `conformance_path`. Core uses
+`<conformance_path>/` as its suite root; Kit uses the per-surface/layer suite
+directories under `<conformance_path>/<component>/` (for example `mcp/`,
+`a2a/`, `cli/`, `toolkit/`). Index each unique suite root once and associate it
+with the packages that share that `conformance_path`. Read each suite's
+`README.md` and fixture schema when present, then inventory its JSON fixtures
+under its `fixtures/`. Use the suite's documented case layout and existing test
+drivers. Only run YAML inputs when an existing driver uses them as test data.
 
 Cross-check fixture coverage against a Contract block when a source links the
 fixture to that block. Record missing checks against the actual fixture path.
@@ -603,7 +602,7 @@ Spec sources: {spec_repo_names and doc counts}
 
 ═══ SHARED CONFORMANCE FIXTURES ═══
 
-  Fixture files loaded: {N} (from {conformance_path}/)
+  Fixture files loaded: {N} (from {conformance_path}/<suite>/)
   Total cases: {N}
 
   Per-repo results:

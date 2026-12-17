@@ -18,7 +18,7 @@ Project type: {type}
 5. Find extension points / interfaces that consumers are expected to implement
 
 Also read:
-- {spec_root}/docs/features/ and the component's normative spec files — for component contracts
+- {spec_root}/docs/features/ (Core) or {spec_root}/{mcp,a2a,cli,toolkit}/features/ and {spec_root}/spec/ (Kit) plus the project's normative spec files — for API contracts
 - {protocol_path}/PROTOCOL_SPEC.md — for shared Core definitions when available
 - {protocol_path}/docs/spec/type-mapping.md — if exists, for type translations
 - {ref_path}/examples/ — list all example files, directories, and their purpose (for porting)
@@ -83,7 +83,7 @@ TESTS:
 
 - If the reference repo path does not exist, return: STATUS: NOT_FOUND, REASON: "Reference repo not found at {path}"
 - If the main entry point is missing or empty, return: STATUS: NO_EXPORTS, REASON: "No public exports found"
-- If PROTOCOL_SPEC.md is missing, proceed with reference implementation only and note: "Core protocol spec not found; use the component specs and reference implementation"
+- If PROTOCOL_SPEC.md is missing, proceed with reference implementation only and note: "Core protocol spec not found; use the project specs and reference implementation"
 - If individual source files cannot be read, skip them and note in the summary
 
 Target ~6-10KB summary.

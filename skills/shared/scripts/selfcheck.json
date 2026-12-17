@@ -44,7 +44,7 @@
       "_why": "Step 2 binds extraction to the canonical package and spec paths. Bump the tag when either extraction prompt changes.",
       "files": {
         "skills/sync/references/extract-api-prompt.md": "24ee5f48121905bd",
-        "skills/shared/api-extraction-protocol.md": "eb130f0089b68432"
+        "skills/shared/api-extraction-protocol.md": "d85852b174d2b80b"
       }
     },
     "sync-deepchain-v2": {

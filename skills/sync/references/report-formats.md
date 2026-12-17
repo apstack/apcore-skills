@@ -139,8 +139,8 @@ FAIL items (expanded):
   apcore-python           |  PASS  |   PASS   |  PASS    |  PASS  |   PASS
   apcore-typescript       |  WARN  |   FAIL   |  WARN    |  WARN  |   FAIL
   apcore-rust             |  PASS  |   PASS   |  PASS    |  PASS  |   PASS
-  apcore-mcp-python       |  PASS  |   PASS   |  PASS    |  PASS  |   PASS
-  apcore-mcp-typescript   |  WARN  |   PASS   |  PASS    |  WARN  |   PASS
+  apcore-kit-python       |  PASS  |   PASS   |  PASS    |  PASS  |   PASS
+  apcore-kit-typescript   |  WARN  |   PASS   |  PASS    |  WARN  |   PASS
 
   MISMATCHES:
     ❌ apcore-typescript README Quick Start uses `findModule()`

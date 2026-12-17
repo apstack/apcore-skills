@@ -36,7 +36,7 @@ The API contract (below) contains a SOURCE_TREE, TESTS, and EXAMPLES section dis
    - README.md (project name, description, installation, link to the shared docs at {spec_root})
    - CHANGELOG.md (empty "## [Unreleased]" section)
    - License metadata matching the owning checkout
-   - Package-local `.unirelease.toml` using the component's existing prefix convention (`<component>/<lang>/v`), or `<package-relative-path>/v` for a Go module
+   - Package-local `.unirelease.toml` using the package's existing prefix convention (e.g. `core/<lang>/v` for Core or `kit/<lang>/v` for APCore Kit), or `<package-relative-path>/v` for a Go module
 
 ## Stub File Content
 
@@ -54,7 +54,7 @@ The API contract (below) contains a SOURCE_TREE, TESTS, and EXAMPLES section dis
 4. Helper file (conftest.py / helpers.ts) with shared fixtures: mock executor, sample context, sample module config
 5. Integration test directory with at least one placeholder test for end-to-end flow
 
-**Conformance test stubs** — identify which existing tests load the component's
+**Conformance test stubs** — identify which existing tests load the project's
 `{conformance_path}`. Port their case coverage using the target framework and the
 same shared JSON files, keeping case IDs visible in test names or failures. Add
 failing tests for behavior the skeleton has not implemented yet. See

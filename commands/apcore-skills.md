@@ -28,8 +28,8 @@ Parse `$ARGUMENTS` into `subcommand` and remaining `args`:
 
 Run `discover.py` as described in `skills/shared/ecosystem.md` §0.1–0.2,
 including the markdown fallback. Either the Core protocol marker or a recognized
-Surface component can locate the ecosystem root. Use the returned target paths,
-versions, Git statuses, and `version_groups` for the dashboard.
+Kit component docs directory can locate the ecosystem root. Use the returned
+target paths, versions, Git statuses, and `version_groups` for the dashboard.
 
 **Consistency health.** Use the canonical glob patterns from
 `skills/shared/ecosystem.md` §0.6a.
@@ -49,11 +49,9 @@ Targets discovered: {count}
   Target ID           | Path relative to ecosystem root | Version   | Git status
   apcore              | apcore/                         | —         | {git_status}
   apcore-python       | apcore/python/                  | {version} | {git_status}
-  apcore-mcp          | apcore-surfaces/mcp/             | —         | {git_status}
-  apcore-mcp-rust     | apcore-surfaces/mcp/rust/        | {version} | {git_status}
-  apcore-a2a-rust     | apcore-surfaces/a2a/rust/        | {version} | {git_status}
-  apcore-cli-python   | apcore-surfaces/cli/python/      | {version} | {git_status}
-  apcore-toolkit-rust | apcore-surfaces/toolkit/rust/    | {version} | {git_status}
+  apcore-kit          | apcore-kit/docs/                  | —         | {git_status}
+  apcore-kit-python   | apcore-kit/python/                | {version} | {git_status}
+  apcore-kit-rust     | apcore-kit/rust/                  | {version} | {git_status}
   django-apcore       | django-apcore/                  | {version} | {git_status}
 
 Version Sync Check:
@@ -78,22 +76,22 @@ Consistency Health (from latest reports):
 
 Commands:
 
-  /apcore-skills:sync [repos...] [--skip-docs] [--fix] [--scope core|mcp|integrations|all] [--lang python,typescript,...] [--internal-check none|contract|skeleton|behavior] [--deep-chain on|off] [--modules mod1,mod2,...] [--save]
+  /apcore-skills:sync [repos...] [--skip-docs] [--fix] [--scope core|kit|integrations|all] [--lang python,typescript,...] [--internal-check none|contract|skeleton|behavior] [--deep-chain on|off] [--modules mod1,mod2,...] [--save]
       Cross-language API + contract + documentation consistency check & fix
 
-  /apcore-skills:sdk <language> [--type core|mcp|a2a|cli|toolkit] [--ref <existing-sdk>]
+  /apcore-skills:sdk <language> [--type core|kit] [--ref <existing-sdk>]
       Bootstrap new language SDK
 
   /apcore-skills:integration <framework> [--lang python|typescript|go] [--ref <existing-integration>]
       Bootstrap new framework integration
 
-  /apcore-skills:audit [--repo <target-id> | --scope core|mcp|integrations|all] [--fix] [--deep-chain on|off] [--strict] [--save report.md]
+  /apcore-skills:audit [--repo <target-id> | --scope core|kit|integrations|all] [--fix] [--deep-chain on|off] [--strict] [--save report.md]
       Deep cross-repo consistency audit
 
   /apcore-skills:tester [<repos...>] [--spec <feature>] [--mode generate|run|full] [--category unit|integration|boundary|protocol|contract|conformance|all] [--save report.md]
       Spec-driven test generation & cross-language behavioral verification
 
-  /apcore-skills:release <version> [--scope core|mcp|integrations|all] [--dry-run]
+  /apcore-skills:release <version> [--scope core|kit|integrations|all] [--dry-run]
       Coordinated multi-repo release
 ```
 

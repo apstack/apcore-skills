@@ -8,10 +8,12 @@ Canonical conventions that all apcore repositories must follow. Used by audit, s
 #### Version Synchronization Rules
 
 For each configured `version_groups` entry, package versions must agree on
-major.minor. Discovery creates default groups for Core, MCP, A2A, and CLI as
-defined in [shared discovery §0.4](ecosystem.md#04-load-configuration). Toolkit
-packages are checked individually by D3 by default. Framework integrations
-follow their own release cadence.
+major.minor. Discovery creates a default group for Core as defined in
+[shared discovery §0.4](ecosystem.md#04-load-configuration). APCore Kit ships
+one unified package per language (`apcore-kit`) at `apcore-kit/<lang>/`,
+containing Toolkit, MCP, A2A, and CLI; its language SDKs are versioned and
+released independently, so they get no automatic version group. Framework
+integrations follow their own release cadence.
 
 Cross-language API and behavioral comparisons group packages by shared
 `spec_root`, including Toolkit.
@@ -33,19 +35,23 @@ Cross-language API and behavioral comparisons group packages by shared
 | Target | ID | Path relative to the ecosystem root |
 |---|---|---|
 | Core SDK | `apcore-<lang>` | `apcore/<lang>/` |
-| MCP, A2A, CLI, Toolkit | `apcore-<component>-<lang>` | `apcore-surfaces/<component>/<lang>/` |
+| APCore Kit SDK | `apcore-kit-<lang>` | `apcore-kit/<lang>/` |
 | Framework integration | `<framework>-apcore` | `<framework>-apcore/` |
+
+APCore Kit ships one unified package per language containing Toolkit, MCP, A2A,
+and CLI. Component specifications live under `apcore-kit/docs/<component>/` and
+shared fixtures under `apcore-kit/conformance/<component>/`.
 
 **Package naming:**
 
-Surface package names use `apcore-{type}`. Published names come from the local
-package manifest.
+Kit package names use `apcore-kit` for every surface component and language.
+Published names come from the local package manifest.
 
-| Language | Core SDK | Other types (e.g., mcp, a2a, toolkit) | Integration |
+| Language | Core SDK | Kit (MCP, A2A, CLI, Toolkit) | Integration |
 |---|---|---|---|
-| Python (PyPI) | `apcore` | `apcore-{type}` | `{framework}-apcore` |
-| TypeScript (npm) | `apcore-js` | `apcore-{type}` | `{framework}-apcore` |
-| Rust (crates) | `apcore` | `apcore-{type}` | — |
+| Python (PyPI) | `apcore` | `apcore-kit` | `{framework}-apcore` |
+| TypeScript (npm) | `apcore-js` | `apcore-kit` | `{framework}-apcore` |
+| Rust (crates) | `apcore` | `apcore-kit` | — |
 
 **Code naming (cross-language canonical forms):**
 
@@ -63,158 +69,85 @@ All public API names originate from the protocol spec. When implementing in a la
 
 The structures below illustrate typical package layouts. Follow the selected
 reference implementation and the target language's conventions when scaffolding.
-Core and Surface packages keep shared feature specs and fixtures under their
-component's `spec_root`.
+Core keeps shared feature specs and fixtures under `apcore/`. Kit keeps each
+component's specifications under `apcore-kit/docs/<component>/` and shared
+fixtures under `apcore-kit/conformance/<component>/`; its language packages are
+unified at `apcore-kit/<lang>/`.
 
-**Core SDK structure:**
+**APCore Kit checkout:**
 ```
-apcore/<lang>/
-├── src/                     # or language-appropriate source dir
-│   ├── {main module}        # __init__.py / index.ts / lib.rs / main.go
-│   ├── executor.{ext}
-│   ├── context.{ext}
-│   ├── module.{ext}
-│   ├── config.{ext}
-│   ├── errors.{ext}
-│   ├── acl.{ext}
-│   ├── approval.{ext}
-│   ├── async_task.{ext}     # or async-task.{ext} for TS
-│   ├── bindings.{ext}
-│   ├── decorator.{ext}
-│   ├── extensions.{ext}
-│   ├── cancel.{ext}                # cancellation support
-│   ├── trace_context.{ext}         # or trace-context.{ext} for TS
-│   ├── middleware/
-│   ├── registry/
-│   ├── schema/
-│   ├── observability/
-│   └── utils/
-├── tests/                   # one test file per source module + subdirs
-│   ├── {test-config}        # pytest.ini / vitest.config / test runner config
-│   ├── {helpers}            # conftest.py / helpers.ts — shared fixtures
-│   ├── integration/         # cross-component integration tests
-│   ├── registry/            # registry-specific tests
-│   ├── schema/              # schema validation tests
-│   └── observability/       # metrics, tracing, logging tests
-├── examples/                # runnable usage examples
-│   ├── simple_client.{ext}  # basic executor + module + execute flow
-│   ├── bindings/            # binding module examples with YAML config
-│   └── modules/             # decorator-based module examples
-├── docs/                    # optional language-specific docs
-├── {build-config}           # pyproject.toml / package.json / go.mod / Cargo.toml
-├── .unirelease.toml
-├── README.md
-├── CHANGELOG.md
-├── LICENSE
-└── .gitignore
+apcore-kit/
+├── <lang>/                  # unified package (apcore-kit): Python / Rust / TypeScript
+│   ├── src/                 # component modules: core, config, runtime, ops, toolkit, packs, app, mcp, a2a, cli
+│   ├── tests/
+│   ├── examples/
+│   ├── {build-config}       # pyproject.toml / package.json / Cargo.toml
+│   ├── .unirelease.toml
+│   ├── README.md
+│   ├── CHANGELOG.md
+│   ├── LICENSE
+│   └── .gitignore
+├── docs/<component>/        # component specifications (mcp, a2a, cli, toolkit)
+├── docs/spec/               # Kit layer specifications
+├── conformance/<component>/ # shared fixtures per component
+└── conformance/<layer>/     # layer fixtures (config, runtime, ops, packs)
 ```
 
-**MCP Bridge structure:**
+Package-level files (`{build-config}`, `.unirelease.toml`, `README.md`,
+`CHANGELOG.md`, `LICENSE`, `.gitignore`) exist once at the unified
+`apcore-kit/<lang>/` root. Component modules live inside that package source
+tree: Python `src/apcore_kit/<component>/`; TypeScript and Rust
+`src/<component>/`.
+
+**MCP surface module** (inside the unified Kit package):
 ```
-apcore-surfaces/mcp/<lang>/
-├── src/
-│   ├── {main module}
-│   ├── server/              # factory, listener, router, transport
-│   ├── auth/                # JWT, claims mapping
-│   ├── adapters/            # annotations, approval, errors, schema
-│   ├── converters/          # OpenAI format export
-│   ├── cli.{ext}            # CLI entry point
-│   └── explorer/            # optional: web UI
-├── tests/                   # mirrors src/ structure + integration tests
-│   ├── {test-config}
-│   ├── {helpers}            # shared fixtures
-│   ├── server/              # server implementation tests
-│   ├── auth/                # auth middleware tests
-│   ├── adapters/            # adapter tests
-│   ├── converters/          # converter tests
-│   └── explorer/            # explorer tests
-├── examples/                # runnable MCP server examples
-│   ├── run.{ext}            # start server with example extensions
-│   ├── README.md            # setup and usage instructions
-│   ├── extensions/          # example extensions (greeting, math, text)
-│   └── binding_demo/        # YAML-based extension registration
-├── {build-config}
-├── .unirelease.toml
-├── README.md
-├── CHANGELOG.md
-└── LICENSE
+<module-root>/                 # Python: src/apcore_kit/mcp/; TypeScript/Rust: src/mcp/
+├── {main module}
+├── server/                    # factory, listener, router, transport
+├── auth/                      # JWT, claims mapping
+├── adapters/                  # annotations, approval, errors, schema
+├── converters/                # OpenAI format export
+├── cli.{ext}                  # CLI entry point
+└── explorer/                  # optional: web UI
 ```
 
-**A2A Bridge structure:**
+**A2A surface module** (inside the unified Kit package):
 ```
-apcore-surfaces/a2a/<lang>/
-├── src/
-│   ├── {main module}
-│   ├── server/              # factory, executor, router, streaming, task manager
-│   ├── auth/                # JWT, middleware, protocol
-│   ├── adapters/            # agent card, skill mapper, schema/error/part converters
-│   ├── client/              # A2A client, card fetcher
-│   ├── storage/             # task storage (memory, protocol)
-│   ├── cli.{ext}            # CLI entry point
-│   └── explorer/            # optional: web UI
-├── tests/                   # mirrors src/ structure + integration tests
-│   ├── {test-config}
-│   ├── {helpers}            # shared fixtures
-│   ├── server/              # server tests (executor, factory, router, streaming, task manager)
-│   ├── auth/                # auth tests (JWT, middleware)
-│   ├── adapters/            # adapter tests (agent card, skill mapper, schema, errors, parts)
-│   ├── client/              # client tests
-│   ├── storage/             # storage tests
-│   └── explorer/            # explorer tests
-├── examples/                # runnable A2A server examples
-│   ├── run.{ext}            # start server with example extensions
-│   ├── README.md            # setup and usage instructions
-│   ├── extensions/          # example extensions (greeting, math, text)
-│   └── binding_demo/        # binding configuration examples
-├── {build-config}
-├── .unirelease.toml
-├── README.md
-├── CHANGELOG.md
-└── LICENSE
+<module-root>/                 # Python: src/apcore_kit/a2a/; TypeScript/Rust: src/a2a/
+├── {main module}
+├── server/                    # factory, executor, router, streaming, task manager
+├── auth/                      # JWT, middleware, protocol
+├── adapters/                  # agent card, skill mapper, schema/error/part converters
+├── client/                    # A2A client, card fetcher
+├── storage/                   # task storage (memory, protocol)
+├── cli.{ext}                  # CLI entry point
+└── explorer/                  # optional: web UI
 ```
 
-**Toolkit structure:**
+**Toolkit module** (inside the unified Kit package):
 ```
-apcore-surfaces/toolkit/<lang>/
-├── src/
-│   ├── {main module}
-│   ├── scanner.{ext}        # base scanner interface
-│   ├── types.{ext}          # shared types (ScannedModule, WriteResult)
-│   ├── schema_utils.{ext}   # schema enrichment utilities
-│   ├── serializers.{ext}    # module serialization
-│   ├── ai_enhancer.{ext}    # AI-powered schema description enrichment
-│   ├── openapi.{ext}        # OpenAPI spec parsing
-│   ├── formatting/          # output formatters
-│   │   └── markdown.{ext}
-│   └── output/              # writers and verifiers
-│       ├── factory.{ext}
-│       ├── {lang}_writer.{ext}
-│       ├── yaml_writer.{ext}
-│       ├── registry_writer.{ext}
-│       ├── verifiers.{ext}
-│       ├── types.{ext}
-│       └── errors.{ext}
-├── tests/                   # one test file per source module
-│   ├── {test-config}
-│   ├── {helpers}
-│   ├── {test-scanner}
-│   ├── {test-types}
-│   ├── {test-schema-utils}
-│   ├── {test-serializers}
-│   ├── {test-ai-enhancer}
-│   ├── {test-openapi}
-│   ├── {test-markdown}
-│   ├── {test-yaml-writer}
-│   ├── {test-lang-writer}
-│   ├── {test-registry-writer}
-│   ├── {test-verifiers}
-│   └── {test-output-factory}
-├── {build-config}
-├── .unirelease.toml
-├── README.md
-├── CHANGELOG.md
-└── LICENSE
+<module-root>/                 # Python: src/apcore_kit/toolkit/; TypeScript/Rust: src/toolkit/
+├── {main module}
+├── scanner.{ext}              # base scanner interface
+├── types.{ext}                # shared types (ScannedModule, WriteResult)
+├── schema_utils.{ext}         # schema enrichment utilities
+├── serializers.{ext}          # module serialization
+├── ai_enhancer.{ext}          # AI-powered schema description enrichment
+├── openapi.{ext}              # OpenAPI spec parsing
+├── formatting/                # output formatters
+│   └── markdown.{ext}
+└── output/                    # writers and verifiers
+    ├── factory.{ext}
+    ├── {lang}_writer.{ext}
+    ├── yaml_writer.{ext}
+    ├── registry_writer.{ext}
+    ├── verifiers.{ext}
+    ├── types.{ext}
+    └── errors.{ext}
 ```
+
+Component tests live under the package `tests/` tree and examples under the
+package `examples/` tree.
 
 **Framework Integration structure:**
 ```
@@ -262,8 +195,8 @@ Defaults are authoritative: changing a default in one integration (e.g., `APCORE
 - **Commit format:** Conventional Commits — `feat|fix|docs|style|refactor|perf|test|chore|ci(scope): message`
 - **Scope examples:** `core`, `registry`, `schema`, `acl`, `middleware`, `mcp`, `auth`, `scanner`
 - **Branch naming:** `feat/{feature}`, `fix/{issue}`, `release/v{X.Y.Z}`
-- **Tag format:** Append `X.Y.Z` to the package's `release_tag_prefix` from `.unirelease.toml`, e.g. `core/python/v0.34.0` or `mcp/rust/v0.24.0`. Independent checkouts default to the prefix `v`.
-- **Go module tags:** Use the module directory relative to the owning Git checkout followed by `/v`, e.g. `go/v1.2.3` for Core or `mcp/go/v1.2.3` for MCP. Derive the module path from the owning remote and the same relative directory.
+- **Tag format:** Append `X.Y.Z` to the package's `release_tag_prefix` from `.unirelease.toml`, e.g. `core/python/v0.34.0` or `kit/rust/v0.3.0`. `apcore-kit/<lang>/` packages without a package-local config default to `kit/<lang>/v`. Independent checkouts default to the prefix `v`.
+- **Go module tags:** Use the module directory relative to the owning Git checkout followed by `/v`, e.g. `go/v1.2.3` for Core or `kit/go/v1.2.3` for Kit. Derive the module path from the owning remote and the same relative directory.
 
 #### Testing Conventions
 
@@ -291,15 +224,15 @@ their language. Protocol-specific types also depend on the relevant protocol SDK
 - Schema validation: Pydantic (Python), TypeBox (TypeScript)
 - YAML parsing: PyYAML (Python), js-yaml (TypeScript)
 
-**Protocol bridge types** (mcp, a2a, etc.) — core SDK + protocol SDK:
+**Kit adapter layers** (mcp, a2a, etc.) — unified `apcore-kit` package + protocol SDK:
 - MCP: `mcp` (Python), `@modelcontextprotocol/sdk` (TypeScript)
 - A2A: `a2a-sdk` (Python), `a2a-sdk` (TypeScript)
-- JWT (common for bridges): `pyjwt` (Python), `jsonwebtoken` (TypeScript)
+- JWT (common for adapters): `pyjwt` (Python), `jsonwebtoken` (TypeScript)
 
-**Utility types** (toolkit, etc.) — core SDK + domain libraries:
+**Kit authoring layer** (toolkit, etc.) — unified `apcore-kit` package + domain libraries:
 - Schema: Pydantic (Python), TypeBox (TypeScript)
 - YAML: PyYAML (Python), js-yaml (TypeScript)
 
 **Integrations** — core SDK + target framework:
-- Their respective MCP bridge (optional)
+- The unified `apcore-kit` package when serving MCP/A2A endpoints (optional)
 - `apcore-discovery-{lang}` (if shared scanner utils exist)

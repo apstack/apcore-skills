@@ -180,7 +180,7 @@ only pushes after explicit user approval.
 The ecosystem root is the common parent directory of these checkouts:
 
 - `apcore/` contains the Core specification and its language packages.
-- `apcore-surfaces/` contains MCP, A2A, CLI, and Toolkit components with shared specifications and language packages.
+- `apcore-kit/` contains the unified APCore Kit packages (`apcore-kit-python`, `apcore-kit-rust`, `apcore-kit-typescript`) with MCP, A2A, CLI, and Toolkit module specifications under `docs/<component>/` and fixtures under `conformance/<component>/`.
 - Independently maintained framework integrations, such as `django-apcore/` and `flask-apcore/`, are sibling checkouts.
 
 Discovery walks upward from the working directory and resolves targets by path.

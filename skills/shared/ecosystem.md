@@ -28,7 +28,7 @@
 > `path`, `type`, `language`, `version`, `package_name`, `git_status`, `status`,
 > `git_root`, `spec_root`, `conformance_path`, and `release_tag_prefix`),
 > `repos_by_type`, `version_groups`, `cwd_repo`, and the `core_sdks` /
-> `mcp_bridges` / `integrations` shortcuts — exactly the values §0.2–0.7 define.
+> `kit_sdks` / `integrations` shortcuts — exactly the values §0.2–0.7 define.
 > Parse its stdout and proceed to Step 1.
 >
 > - If it prints `{"error": "ecosystem_root_not_found"}` (exit 2), fall back to
@@ -40,18 +40,19 @@
 #### 0.1 Detect Ecosystem Root
 
 The ecosystem root is the parent directory of the `apcore/` and
-`apcore-surfaces/` checkouts. Resolve it in this order:
+`apcore-kit/` checkouts. Resolve it in this order:
 
 1. Use the explicit `--root <ecosystem_root>` value when running the script with that option.
 2. Read `ecosystem_root` from `.apcore-skills.json` in the current directory if configured.
 3. Starting at the current directory, walk upward to the nearest directory that contains
-   `apcore/PROTOCOL_SPEC.md` or an `apcore-surfaces/` checkout with an `mcp/`, `a2a/`,
-   `cli/`, or `toolkit/` component directory. Either checkout is enough to find the root.
+   `apcore/PROTOCOL_SPEC.md` or an `apcore-kit/` checkout with a `docs/mcp/`,
+   `docs/a2a/`, `docs/cli/`, or `docs/toolkit/` component directory. Either
+   checkout is enough to find the root.
 4. If the root is still unknown, use `AskUserQuestion` to ask for its path.
 
 #### 0.2 Discover Repositories
 
-Scan the two monorepos for Core SDK and Surface targets. In the table, `<lang>` is
+Scan the two monorepos for Core SDK and Kit targets. In the table, `<lang>` is
 a recognized language directory (see `KNOWN_LANGS` in `discover.py`). The current
 packages use `python`, `rust`, and `typescript`. An SDK scaffold becomes a
 discovery target as soon as its language directory contains a build file.
@@ -60,17 +61,22 @@ discovery target as soon as its language directory contains a build file.
 |---|---|---|
 | `apcore/` with `PROTOCOL_SPEC.md` | `protocol` | `apcore` |
 | `apcore/<lang>/` | `core-sdk` | `apcore-<lang>` |
-| `apcore-surfaces/<component>/` with `docs/` | `docs-site` | `apcore-<component>` |
-| `apcore-surfaces/mcp/<lang>/` | `mcp-bridge` | `apcore-mcp-<lang>` |
-| `apcore-surfaces/a2a/<lang>/` | `a2a-bridge` | `apcore-a2a-<lang>` |
-| `apcore-surfaces/cli/<lang>/` | `cli` | `apcore-cli-<lang>` |
-| `apcore-surfaces/toolkit/<lang>/` | `toolkit` | `apcore-toolkit-<lang>` |
+| `apcore-kit/docs/` | `docs-site` | `apcore-kit` |
+| `apcore-kit/<lang>/` | `kit-sdk` | `apcore-kit-<lang>` |
 
-`<component>` is one of `mcp`, `a2a`, `cli`, or `toolkit`. Discover a language
-package when its directory contains a supported build file. Ignore the former
-standalone Core SDK and Surface checkouts, including their documentation
-checkouts, even if the corresponding monorepo target is absent. The
-`apcore-surfaces/` root groups its components.
+`apcore-kit` is a unified checkout: it ships one package per language at
+`apcore-kit/<lang>/` containing every surface component (the distribution is
+`apcore-kit` in each language, and existing component module/import paths are
+unchanged). There are no per-component packages or checkouts: MCP, A2A, CLI, and
+Toolkit are modules inside each unified Kit package. Specifications live under
+`apcore-kit/docs/` (component subdirectories `mcp/`, `a2a/`, `cli/`, `toolkit/`,
+plus Kit layer docs such as `spec/` and `packs/`), and shared fixtures live under
+`apcore-kit/conformance/` in per-component subdirectories. Discover a language
+package when its directory contains a supported build file. Ignore former
+standalone Core SDK, Surface, and component checkouts, including their
+documentation checkouts, even if the corresponding monorepo target is absent.
+The `apcore-kit/` root groups its language packages, docs, and conformance
+fixtures.
 
 Also scan for independently maintained sibling projects:
 
@@ -94,24 +100,24 @@ filesystem operation.
 | Field | Meaning |
 |---|---|
 | `path` | Absolute working directory for this package or documentation target |
-| `git_root` | Absolute owning checkout directory. Core targets share `apcore/`, and Surface targets share `apcore-surfaces/`. |
-| `spec_root` | Absolute directory containing the specification for the target, or `null`. For Core this is `apcore/`, and for a Surface it is `apcore-surfaces/<component>/`. |
-| `conformance_path` | Absolute path to `<spec_root>/conformance/` when present, or `null` |
-| `release_tag_prefix` | The package's `.unirelease.toml` `tag_prefix`, e.g. `core/python/v`. An independent buildable target defaults to `v` if unset. A monorepo package without a configured prefix returns `null`. |
+| `git_root` | Absolute owning checkout directory. Core targets share `apcore/`, and Kit targets share `apcore-kit/`. |
+| `spec_root` | Absolute directory containing the specification for the target, or `null`. For Core this is `apcore/`; for Kit targets it is `apcore-kit/docs/`. |
+| `conformance_path` | Absolute path to the shared fixture suite: `<spec_root>/conformance/` for Core, or `apcore-kit/conformance/` for Kit, when present; otherwise `null`. |
+| `release_tag_prefix` | The package's `.unirelease.toml` `tag_prefix`, e.g. `core/python/v` or `kit/python/v`. An independent buildable target defaults to `v` if unset, and an `apcore-kit/<lang>/` package defaults to `kit/<lang>/v` when no package-local config is present. A monorepo package without a configured or known prefix returns `null`. |
 | `type`, `status` | Target type and one of `ok`, `placeholder`, `protocol`, or `docs-site` |
 | `language`, `version`, `package_name` | Language from the monorepo directory or sibling build config. Read the package name and version from the target's own build config. |
-| `git_status` | `clean`, `dirty`, or `unknown`. Run Git from `git_root` with a pathspec for `path` so sibling packages' changes do not mark a language package dirty. |
+| `git_status` | `clean`, `dirty`, or `unknown`. Run Git from `git_root` with a pathspec for `path` so changes in sibling directories do not mark this target dirty. |
 
 #### 0.3 The `--scope` vocabulary (shared — every skill uses these exact values)
 
-`--scope` takes one of **`core` | `mcp` | `integrations` | `all`** in every skill that
+`--scope` takes one of **`core` | `kit` | `integrations` | `all`** in every skill that
 accepts it. The values are the `scope_group` names assigned in 0.3.1 below, so the flag
 and the discovery output speak the same language.
 
 | Value | Repos | Notes for skills that behave differently |
 |---|---|---|
 | `core` | the `protocol` repo + every `core-sdk` repo | — |
-| `mcp` | the `docs-site` repo for MCP + every `mcp-bridge` repo | — |
+| `kit` | the `apcore-kit` docs target + every `kit-sdk` repo | Covers all unified Kit surfaces (Toolkit, MCP, A2A, CLI) across its language packages. |
 | `integrations` | every `integration` repo | Integration repos have no protocol spec, so any spec-vs-implementation phase is N/A for them; skills that have one run only their documentation pass (e.g. `sync` Step 1.2). This is a property of the repo type, not of the flag. |
 | `all` | every discovered repo | |
 
@@ -120,27 +126,25 @@ NOT invent extra values, drop a value from the list, or give one a different mea
 skill that genuinely cannot act on a value reports why — it does not treat it as an
 unknown flag.
 
-Further `scope_group` names exist in discovery output (`a2a`, `cli`, `toolkit`, `shared`,
-`tooling`, and `docs`). Select those targets by CWD or by target ID using the
-skill's selector, such as `audit --repo <target-id>` or a positional ID in
-`sync`. The `--scope` values remain the four listed above.
+Further `scope_group` names exist in discovery output (`shared`, `tooling`, and
+`docs`). Select those targets by CWD or by target ID using the skill's selector,
+such as `audit --repo <target-id>` or a positional ID in `sync`. The `--scope`
+values remain the four listed above.
 
 #### 0.3.1 Detect CWD Repo
 
 Determine `cwd_repo` using the resolved absolute paths. Start at CWD and walk up
 its parents until a directory equals a discovered target's `path`. The first
 match is the most specific target, so `apcore/python/src/apcore/` selects
-`apcore-python`, and `apcore-surfaces/mcp/typescript/src/` selects
-`apcore-mcp-typescript`. A component's documentation directory selects the
-component's docs target. The ecosystem directory, the `apcore-surfaces/`
-container, and former standalone SDK checkouts have no matching target.
+`apcore-python`, and `apcore-kit/typescript/src/mcp/` selects
+`apcore-kit-typescript`. A path under `apcore-kit/docs/` (for example
+`apcore-kit/docs/mcp/`) selects the `apcore-kit` documentation target. The
+ecosystem directory, the `apcore-kit/` container, and former standalone SDK
+checkouts have no matching target.
 
 For a match, store `cwd_repo = { name, type, language, scope_group }`:
    - `core-sdk` → `scope_group = "core"`
-   - `mcp-bridge` → `scope_group = "mcp"`
-   - `a2a-bridge` → `scope_group = "a2a"`
-   - `cli` → `scope_group = "cli"`
-   - `toolkit` → `scope_group = "toolkit"`
+   - `kit-sdk` → `scope_group = "kit"`
    - `integration` → `scope_group = "integrations"`
    - `protocol` / `docs-site` → `scope_group = "docs"`
    - `shared-lib` → `scope_group = "shared"`
@@ -159,12 +163,10 @@ Load configuration by priority (deep-merge):
    - `protocol_repo` = `"apcore"`
    - `reference_sdk.python` = `"apcore-python"`
    - `reference_sdk.typescript` = `"apcore-typescript"`
-   - `reference_mcp.python` = `"apcore-mcp-python"`
-   - `reference_mcp.typescript` = `"apcore-mcp-typescript"`
+   - `reference_kit.python` = `"apcore-kit-python"`
+   - `reference_kit.typescript` = `"apcore-kit-typescript"`
    - `version_groups.core` = auto-populated from all discovered `core-sdk` repos (e.g., `["apcore-python", "apcore-typescript", "apcore-rust", ...]`)
-   - `version_groups.mcp` = auto-populated from all discovered `mcp-bridge` repos (e.g., `["apcore-mcp-python", "apcore-mcp-rust", "apcore-mcp-typescript"]`)
-   - `version_groups.a2a` and `version_groups.cli` are auto-populated from discovered A2A and CLI packages, respectively
-   - Toolkit has no automatic `version_groups` entry. Audit D3 checks each Toolkit package's manifest and in-source version when available. Cross-language Toolkit API and conformance checks still use the shared component root.
+   - Kit SDKs (`kit-sdk`) are versioned and released independently per language, so discovery does not auto-create a `version_groups.kit` entry. Configure one explicitly in `.apcore-skills.json` only if you want audit D3 to enforce agreement across them.
 
 2. **User global config** (`~/.apcore-skills.json`, if exists) → deep-merge
 
@@ -204,7 +206,9 @@ Targets discovered: {count}
   Target ID          | Relative path            | Type       | Language | Version   | Git status
   apcore             | apcore/                  | protocol   | —        | —         | {git_status}
   apcore-python      | apcore/python/           | core-sdk   | Python   | {version} | {git_status}
-  apcore-mcp-rust    | apcore-surfaces/mcp/rust/ | mcp-bridge | Rust     | {version} | {git_status}
+  apcore-kit         | apcore-kit/docs/          | docs-site  | —        | —         | {git_status}
+  apcore-kit-python  | apcore-kit/python/        | kit-sdk    | Python   | {version} | {git_status}
+  apcore-kit-rust    | apcore-kit/rust/          | kit-sdk    | Rust     | {version} | {git_status}
 ```
 
 #### 0.6a Canonical Report Save Paths
@@ -251,7 +255,7 @@ Track resolved values for subsequent steps:
 - `ecosystem_root` — absolute path
 - `repos[]` — discovered repositories with metadata
 - `protocol_path` — path to apcore protocol repo
-- `repos_by_type{}` — repos grouped by type (core-sdk, mcp-bridge, a2a-bridge, toolkit, integration, etc.)
+- `repos_by_type{}` — repos grouped by type (core-sdk, kit-sdk, integration, etc.)
 - `core_sdks[]` — shortcut for repos_by_type["core-sdk"]
-- `mcp_bridges[]` — shortcut for repos_by_type["mcp-bridge"]
+- `kit_sdks[]` — shortcut for repos_by_type["kit-sdk"]
 - `integrations[]` — shortcut for repos_by_type["integration"]

@@ -37,34 +37,36 @@ What still applies, and is not compatibility:
 | Command | Usage | Description |
 |---------|-------|-------------|
 | `/apcore-skills` | | Ecosystem dashboard — versions, git status, health, all commands |
-| `/apcore-skills:sync` | `[repos...] [--skip-docs] [--fix] [--scope core\|mcp\|integrations\|all] [--lang python,typescript,...] [--internal-check none\|contract\|skeleton\|behavior] [--deep-chain on\|off] [--modules mod1,mod2,...] [--no-cache] [--save]` | Cross-language API + **contract/intent** + **call-chain (deep-chain)** + documentation consistency check & fix |
-| `/apcore-skills:sdk` | `<language> [--type core\|mcp\|a2a\|cli\|toolkit] [--ref <existing-sdk>]` | Bootstrap a language package in its monorepo |
+| `/apcore-skills:sync` | `[repos...] [--skip-docs] [--fix] [--scope core\|kit\|integrations\|all] [--lang python,typescript,...] [--internal-check none\|contract\|skeleton\|behavior] [--deep-chain on\|off] [--modules mod1,mod2,...] [--no-cache] [--save]` | Cross-language API + **contract/intent** + **call-chain (deep-chain)** + documentation consistency check & fix |
+| `/apcore-skills:sdk` | `<language> [--type core\|kit] [--ref <existing-sdk>]` | Bootstrap a language package in its monorepo |
 | `/apcore-skills:integration` | `<framework> [--lang python\|typescript\|go] [--ref <existing-integration>]` | Bootstrap a new framework integration |
-| `/apcore-skills:audit` | `[--repo <target-id> \| --scope core\|mcp\|integrations\|all] [--fix] [--deep-chain on\|off] [--strict] [--save report.md]` | Deep cross-repo consistency audit — 11 dimensions including **D10 Contract Parity** (shape-level intent) and **D11 Deep-Chain Parity** (chain-level intent — cross-language call-graph diff). Emits review-compatible output consumable by `/code-forge:fix --review`. |
+| `/apcore-skills:audit` | `[--repo <target-id> \| --scope core\|kit\|integrations\|all] [--fix] [--deep-chain on\|off] [--strict] [--save report.md]` | Deep cross-repo consistency audit — 11 dimensions including **D10 Contract Parity** (shape-level intent) and **D11 Deep-Chain Parity** (chain-level intent — cross-language call-graph diff). Emits review-compatible output consumable by `/code-forge:fix --review`. |
 | `/apcore-skills:tester` | `[<repos...>] [--spec <feature>] [--mode generate\|run\|full] [--category unit\|integration\|boundary\|protocol\|contract\|conformance\|all] [--save report.md]` | Spec-driven test generation & cross-language behavioral verification (incl. Contract-derived tests and shared conformance fixtures) |
-| `/apcore-skills:release` | `<version> [--scope core\|mcp\|integrations\|all] [--dry-run]` | Coordinated multi-repo release pipeline |
+| `/apcore-skills:release` | `<version> [--scope core\|kit\|integrations\|all] [--dry-run]` | Coordinated multi-repo release pipeline |
 
 ## Ecosystem
 
-Core and Surface implementations live in two Git checkouts. Each component
-currently ships Python, Rust, and TypeScript packages.
+Core and APCore Kit implementations live in two Git checkouts. Core ships one
+package per language. APCore Kit (`apcore-kit`) ships one unified package per
+language at `apcore-kit/<lang>/` containing Toolkit, MCP, A2A, and CLI as
+modules; there are no separate MCP/A2A/CLI/Toolkit packages. Each surface keeps
+its specs under `apcore-kit/docs/<component>/` and fixtures under
+`apcore-kit/conformance/<component>/`.
 
-| Component | Specification target | Package paths | Package target IDs |
+| Project | Specification target | Package paths | Package target IDs |
 |---|---|---|---|
 | Core | `apcore` | `apcore/<lang>/` | `apcore-<lang>` |
-| MCP | `apcore-mcp` | `apcore-surfaces/mcp/<lang>/` | `apcore-mcp-<lang>` |
-| A2A | `apcore-a2a` | `apcore-surfaces/a2a/<lang>/` | `apcore-a2a-<lang>` |
-| CLI | `apcore-cli` | `apcore-surfaces/cli/<lang>/` | `apcore-cli-<lang>` |
-| Toolkit | `apcore-toolkit` | `apcore-surfaces/toolkit/<lang>/` | `apcore-toolkit-<lang>` |
+| APCore Kit | `apcore-kit` | `apcore-kit/<lang>/` | `apcore-kit-<lang>` |
 
-Here `<lang>` is `python`, `rust`, or `typescript`. Framework integrations such as
-`django-apcore` and shared libraries such as `apcore-discovery-python` may live in
-independent sibling checkouts.
+Here `<lang>` is `python`, `rust`, or `typescript`. APCore Kit language packages
+are versioned and released independently. Framework integrations such as
+`django-apcore` and shared libraries such as `apcore-discovery-python` may live
+in independent sibling checkouts.
 
 ## Prerequisites
 
 1. Keep the checkouts in a common parent directory. Either monorepo can be discovered on its own.
-2. Use `apcore/PROTOCOL_SPEC.md` for Core workflows. Surface specifications and fixtures live under `apcore-surfaces/<component>/`.
+2. Use `apcore/PROTOCOL_SPEC.md` for Core workflows. Kit component specifications live under `apcore-kit/docs/<component>/` and fixtures under `apcore-kit/conformance/<component>/`.
 3. Discovery walks up from CWD and identifies packages by their monorepo paths and build files.
 4. From a separate directory, set `ecosystem_root` in `.apcore-skills.json` there or pass `--root` to `discover.py`.
 5. Use the optional ecosystem-level `.apcore-skills.json` for reference and version group configuration.

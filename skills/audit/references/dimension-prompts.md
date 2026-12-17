@@ -44,12 +44,12 @@ When the sub-agent reaches this state — divergence is real, but the *direction
 **Example:**
 ```yaml
 - severity: warning
-  repo: apcore-mcp-python
+  repo: apcore-kit-python
   symbol: OpenAIConverter.convert_descriptor
   category: property_mismatch
-  detail: "strict default differs across SDKs: Python=False, TS=True, Rust requires explicit param. Per converters/openai.ts:152 comment the canonical default is True post-0.14.0, but apcore-surfaces/mcp/docs/features/openai-converter.md was last touched pre-0.14.0 and does not state a default. [verify-spec-first]"
-  location: "apcore-surfaces/mcp/python/src/apcore_mcp/converters/openai.py:100"
-  fix: "Verify the default against apcore-surfaces/mcp/docs/features/openai-converter.md. If True is canonical, update Python and document the breaking change. If False is canonical, align TypeScript with it."
+  detail: "strict default differs across SDKs: Python=False, TS=True, Rust requires explicit param. Per apcore-kit/typescript/src/mcp/converters/openai.ts:152 comment the canonical default is True post-0.14.0, but apcore-kit/docs/mcp/features/openai-converter.md was last touched pre-0.14.0 and does not state a default. [verify-spec-first]"
+  location: "apcore-kit/python/src/apcore_kit/mcp/converters/openai.py:100"
+  fix: "Verify the default against apcore-kit/docs/mcp/features/openai-converter.md. If True is canonical, update Python and document the breaking change. If False is canonical, align TypeScript with it."
 ```
 
 ---
@@ -185,7 +185,7 @@ Repos: {repo_paths with types}
 
 Check:
 1. Core SDK versions must match (major.minor): {core repos}
-2. MCP bridge versions must match (major.minor): {mcp repos}
+2. Kit SDK versions must match (major.minor): {kit repos}
 3. Within each repo, version must be consistent across all version files
    - Python: pyproject.toml version == __init__.py __version__
    - TypeScript: package.json version == src/index.ts VERSION (if present)
@@ -246,9 +246,10 @@ For each repo check:
 
 For each discovered specification root additionally check:
 7. **Contract coverage in feature specs**. **Index first — do not read the corpus.**
-   `docs/features/*.md` is 870 KB across 23 files on this ecosystem; a `grep -n` for the
-   header patterns gives you every declaration site in a few KB, and you slice a block by
-   line range only when you evaluate it. Reading all 23 files whole is a self-inflicted
+   `docs/features/*.md` (Core) or `{mcp,a2a,cli,toolkit}/features/*.md` (Kit) is
+   870 KB across 23 files on this ecosystem; a `grep -rn` for the header patterns
+   gives you every declaration site in a few KB, and you slice a block by line
+   range only when you evaluate it. Reading all 23 files whole is a self-inflicted
    context blowout (the same one that made D10 unrunnable before it was fixed).
    From the index, identify every public class/function/method declared (by header pattern `## Class:`, `## Function:`, or API reference table). For each declared public symbol, check that a `## Contract:` block exists per `shared/contract-spec.md`. A Contract block MUST contain: `### Inputs`, `### Errors`, `### Returns`, `### Properties`. If a public symbol has no Contract block, report as WARNING with detail "feature spec {file} declares {Symbol} but has no ## Contract: block — intent parity cannot be verified". If a Contract block exists but is missing required fields, report as INFO.
 8. **Algorithm section coverage** (optional — INFO only). Feature specs MAY have `## Algorithm:` blocks for methods that have complex internal sequences. Not required, but missing Algorithm prevents skeleton-tier sync. Report as INFO only.
@@ -328,7 +329,7 @@ Repos: {repo_paths}
 
 Check:
 1. Core SDK dependencies: schema validation lib versions match expectations
-2. MCP bridge dependencies: MCP SDK versions are compatible
+2. Kit SDK dependencies: protocol SDK versions are compatible
 3. Integration dependencies: core SDK version references are up-to-date
 4. No duplicate dependencies with different versions across repos
 5. Dev dependencies include linter (ruff/eslint), type checker (mypy/tsc), test framework
@@ -407,7 +408,7 @@ Repos: {repo_paths}
 
 Check against conventions:
 - Core SDKs: has src/ with expected subdirectories (middleware/, registry/, schema/, observability/, utils/)
-- MCP bridges: has src/ with expected subdirectories (server/, auth/, adapters/, converters/)
+- Kit SDKs: has src/ with expected component module subdirectories (mcp/, a2a/, cli/, toolkit/)
 - Integrations: has src/ with expected structure (scanners/, output/, cli)
 - All repos: has tests/, .gitignore, README.md, CHANGELOG.md, LICENSE, build config
 
@@ -633,7 +634,10 @@ are normative here — the other 71% is Overview / Requirements / Usage / Testin
 this dimension never compares against. Reading all 23 files whole is a self-inflicted
 context blowout inside your own sub-agent.
 
-    grep -n '^## Contract: ' {doc_repo_path}/docs/features/*.md
+    grep -n '^## Contract: ' {doc_repo_path}/docs/features/*.md   # Core
+    grep -rn '^## Contract: ' {doc_repo_path}/mcp/features \
+      {doc_repo_path}/a2a/features {doc_repo_path}/cli/features \
+      {doc_repo_path}/toolkit/features {doc_repo_path}/spec   # Kit
 
 gives every (file, line, symbol) triple in a few KB. Slice each block by line range
 (it ends at the next `^## ` heading) **only when you compare that symbol**, and drop it
@@ -641,7 +645,7 @@ afterwards. Then:
 
 1. For each indexed `## Contract: ClassName.method_name` block
 2. Parse `### Inputs`, `### Preconditions`, `### Side Effects`, `### Postconditions`, `### Errors`, `### Returns`, `### Properties`
-3. Store as `spec_contracts[scope][symbol]` per `shared/contract-spec.md` §Canonical Storage Shape. Use the component associated with the discovered `spec_root` for `scope` (e.g. `core` or `mcp`). `symbol` is `ClassName.method_name` in canonical snake_case.
+3. Store as `spec_contracts[scope][symbol]` per `shared/contract-spec.md` §Canonical Storage Shape. Use the group associated with the discovered `spec_root` for `scope` (e.g. `core` or `kit`). `symbol` is `ClassName.method_name` in canonical snake_case.
 
 If {doc_repo_path} is empty OR no Contract blocks found, enter cross-repo-only mode (compare repos
 against each other without spec authority — any divergence is still a bug).

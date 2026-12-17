@@ -7,7 +7,7 @@ status by reading files in the LLM context.
 
 Output: a single JSON object on stdout with keys:
   ecosystem_root, repos[], repos_by_type{}, version_groups{}, cwd_repo,
-  core_sdks[], mcp_bridges[], integrations[]
+  core_sdks[], kit_sdks[], integrations[]
 
 The markdown tables in ecosystem.md remain the authoritative specification and
 the fallback when Python is unavailable or this script errors. Keep the two in
@@ -58,26 +58,18 @@ KNOWN_LANGS = {
 
 EXPLICIT_DOCS_SITES = {"apcore-zh", "aipartnerup-docs"}
 TOOLING_NAMES = {"apcore-studio"}
-SURFACE_TYPES = {
-    "mcp": "mcp-bridge",
-    "a2a": "a2a-bridge",
-    "cli": "cli",
-    "toolkit": "toolkit",
-}
+KIT_COMPONENTS = ("mcp", "a2a", "cli", "toolkit")
 
 SCOPE_GROUP = {
     "core-sdk": "core",
-    "mcp-bridge": "mcp",
-    "a2a-bridge": "a2a",
-    "cli": "cli",
-    "toolkit": "toolkit",
+    "kit-sdk": "kit",
     "integration": "integrations",
     "protocol": "docs",
     "docs-site": "docs",
     "shared-lib": "shared",
     "tooling": "tooling",
 }
-VERSION_GROUP_TYPES = {"core-sdk", "mcp-bridge", "a2a-bridge", "cli"}
+VERSION_GROUP_TYPES = {"core-sdk"}
 
 
 def classify(name: str):
@@ -370,8 +362,9 @@ def find_ecosystem_root(start: Path):
         return cfg_root
     cur = start.resolve()
     while True:
+        kit = cur / "apcore-kit"
         if (cur / "apcore" / "PROTOCOL_SPEC.md").is_file() or any(
-            (cur / "apcore-surfaces" / component).is_dir() for component in SURFACE_TYPES
+            (kit / "docs" / component).is_dir() for component in KIT_COMPONENTS
         ):
             return cur
         if cur.parent == cur:
@@ -382,8 +375,11 @@ def find_ecosystem_root(start: Path):
 # --- Main discovery ---------------------------------------------------------
 
 def describe_target(name, path, rtype, *, git_root, spec_root=None, build_file=None,
-                    lang_hint=None):
-    conformance = spec_root / "conformance" if spec_root else None
+                    lang_hint=None, conformance_path=None):
+    if conformance_path is not None:
+        conformance = conformance_path
+    else:
+        conformance = spec_root / "conformance" if spec_root else None
     target = {
         "name": name, "path": str(path), "type": rtype,
         "language": KNOWN_LANGS.get(lang_hint), "version": None, "package_name": None,
@@ -399,6 +395,9 @@ def describe_target(name, path, rtype, *, git_root, spec_root=None, build_file=N
         tag_prefix = read_release_tag_prefix(path)
         if tag_prefix is None and path == git_root:
             tag_prefix = "v"
+        if (tag_prefix is None and path.parent == git_root
+                and git_root.name == "apcore-kit"):
+            tag_prefix = f"kit/{path.name}/v"
         target.update(
             language=target["language"] or detect_language(path, kind, lang_hint),
             version=get_version(path, kind, manifest, tag_prefix),
@@ -411,33 +410,48 @@ def describe_target(name, path, rtype, *, git_root, spec_root=None, build_file=N
 
 def discover_monorepo_targets(root: Path):
     core = root / "apcore"
-    surfaces = root / "apcore-surfaces"
-    locations = [(core, core, "apcore", "core-sdk")]
-    locations.extend(
-        (surfaces / component, surfaces, f"apcore-{component}", rtype)
-        for component, rtype in SURFACE_TYPES.items()
-    )
-    for component_path, git_root, name, rtype in locations:
-        is_core = rtype == "core-sdk"
-        has_spec = ((component_path / "PROTOCOL_SPEC.md").is_file() if is_core
-                    else (component_path / "docs").is_dir())
-        spec_root = component_path if has_spec else None
-        if spec_root:
+    if core.is_dir():
+        core_spec = core if (core / "PROTOCOL_SPEC.md").is_file() else None
+        if core_spec:
             yield describe_target(
-                name, spec_root, "protocol" if is_core else "docs-site",
-                git_root=git_root, spec_root=spec_root,
+                "apcore", core_spec, "protocol", git_root=core, spec_root=core_spec,
             )
         for lang in KNOWN_LANGS:
-            path = component_path / lang
+            path = core / lang
             if not path.is_dir():
                 continue
             build_file = detect_build_file(path)
             if build_file:
                 yield describe_target(
-                    f"{name}-{lang}", path, rtype, git_root=git_root,
-                    spec_root=spec_root, build_file=build_file, lang_hint=lang,
+                    f"apcore-{lang}", path, "core-sdk", git_root=core,
+                    spec_root=core_spec, build_file=build_file, lang_hint=lang,
                 )
 
+    # APCore Kit ships one unified package per language at apcore-kit/<lang>/.
+    # Its component specifications share the apcore-kit/docs/ root and its
+    # cross-SDK fixtures live under apcore-kit/conformance/.
+    kit = root / "apcore-kit"
+    if not kit.is_dir():
+        return
+    docs_root = kit / "docs"
+    spec_root = docs_root if docs_root.is_dir() else None
+    conformance = kit / "conformance"
+    if spec_root:
+        yield describe_target(
+            "apcore-kit", spec_root, "docs-site",
+            git_root=kit, spec_root=spec_root, conformance_path=conformance,
+        )
+    for lang in KNOWN_LANGS:
+        path = kit / lang
+        if not path.is_dir():
+            continue
+        build_file = detect_build_file(path)
+        if build_file:
+            yield describe_target(
+                f"apcore-kit-{lang}", path, "kit-sdk", git_root=kit,
+                spec_root=spec_root, build_file=build_file, lang_hint=lang,
+                conformance_path=conformance,
+            )
 
 def discover(root: Path):
     repos = list(discover_monorepo_targets(root))
@@ -479,7 +493,6 @@ def detect_cwd_repo(repos, cwd: Path):
                     "language": r["language"], "scope_group": grp}
     return None
 
-
 def build_output(root: Path, cwd: Path):
     repos, repos_by_type, version_groups = discover(root)
     return {
@@ -489,7 +502,7 @@ def build_output(root: Path, cwd: Path):
         "version_groups": version_groups,
         "cwd_repo": detect_cwd_repo(repos, cwd),
         "core_sdks": repos_by_type.get("core-sdk", []),
-        "mcp_bridges": repos_by_type.get("mcp-bridge", []),
+        "kit_sdks": repos_by_type.get("kit-sdk", []),
         "integrations": repos_by_type.get("integration", []),
     }
 
@@ -505,65 +518,86 @@ def selftest_monorepos():
             path.write_text(content, encoding="utf-8")
 
         core = root / "apcore"
-        surfaces = root / "apcore-surfaces"
+        kit = root / "apcore-kit"
         write_file(core / "PROTOCOL_SPEC.md")
-        components = {
-            "apcore": (core, core),
-            **{
-                f"apcore-{component}": (surfaces / component, surfaces)
-                for component in ("mcp", "a2a", "cli", "toolkit")
-            },
-        }
+        write_file(core / "docs" / "index.md")
+        write_file(core / "conformance" / "case.json")
         manifests = {
             "python": ("pyproject.toml", '[project]\nname="package"\nversion="2.1.0"\n'),
             "rust": ("Cargo.toml", '[package]\nname="package"\nversion="2.1.0"\n'),
             "typescript": ("package.json", '{"name":"package","version":"2.1.0"}'),
         }
-        for name, (spec_root, _) in components.items():
-            write_file(spec_root / "docs" / "index.md")
-            write_file(spec_root / "conformance" / "case.json")
-            if spec_root != core:
-                write_file(root / name / "mkdocs.yml")
-            for lang, (manifest, content) in manifests.items():
-                write_file(spec_root / lang / manifest, content)
-                write_file(root / f"{name}-{lang}" / manifest, content.replace("2.1.0", "1.0.0"))
+        for lang, (manifest, content) in manifests.items():
+            write_file(core / lang / manifest, content)
+            write_file(kit / lang / manifest, content)
+        for component in ("mcp", "a2a", "cli", "toolkit"):
+            write_file(kit / "docs" / component / "index.md")
+            write_file(kit / "conformance" / component / "case.json")
 
         # An old language checkout without a monorepo peer is also ignored.
         write_file(root / "apcore-go" / "go.mod", "module example.org/apcore-go")
+        write_file(root / "apcore-legacy-python" / "pyproject.toml", manifests["python"][1])
         write_file(root / "flask-apcore" / "pyproject.toml", manifests["python"][1])
         core_cwd = core / "python" / "src" / "apcore"
-        mcp_cwd = surfaces / "mcp" / "typescript" / "src" / "server"
-        for cwd in (core_cwd, mcp_cwd):
+        kit_cwd = kit / "typescript" / "src" / "mcp" / "server"
+        for cwd in (core_cwd, kit_cwd):
             cwd.mkdir(parents=True)
             assert find_ecosystem_root(cwd) == root, cwd
 
         output = build_output(root, core_cwd)
         repos = {r["name"]: r for r in output["repos"]}
         assert len(repos) == len(output["repos"]), "Duplicate discovery names"
-        expected_names = {"flask-apcore", *components}
-        expected_names.update(f"{name}-{lang}" for name in components for lang in manifests)
+        expected_names = {"apcore", "apcore-kit", "flask-apcore"}
+        expected_names.update(f"apcore-{lang}" for lang in manifests)
+        expected_names.update(f"apcore-kit-{lang}" for lang in manifests)
         assert repos.keys() == expected_names, sorted(repos)
-        for name, (spec_root, git_root) in components.items():
-            assert repos[name]["path"] == str(spec_root), name
-            for lang in manifests:
-                repo = repos[f"{name}-{lang}"]
-                assert repo["path"] == str(spec_root / lang), repo
-                assert repo["version"] == "2.1.0", repo
-                assert repo["package_name"] == "package", repo
-                assert repo["git_root"] == str(git_root), repo
-                assert repo["spec_root"] == str(spec_root), repo
-                assert repo["conformance_path"] == str(spec_root / "conformance"), repo
+
+        for name in ("apcore", *[f"apcore-{lang}" for lang in manifests]):
+            expected_path = core if name == "apcore" else core / name.removeprefix("apcore-")
+            repo = repos[name]
+            assert repo["path"] == str(expected_path), repo
+            assert repo["git_root"] == str(core), repo
+            assert repo["spec_root"] == str(core), repo
+            assert repo["conformance_path"] == str(core / "conformance"), repo
+        for lang in manifests:
+            repo = repos[f"apcore-{lang}"]
+            assert repo["version"] == "2.1.0", repo
+            assert repo["package_name"] == "package", repo
+
+        docs = repos["apcore-kit"]
+        assert docs["path"] == str(kit / "docs"), docs
+        assert docs["git_root"] == str(kit), docs
+        assert docs["spec_root"] == str(kit / "docs"), docs
+        assert docs["conformance_path"] == str(kit / "conformance"), docs
+        assert docs["type"] == "docs-site", docs
+        for lang in manifests:
+            repo = repos[f"apcore-kit-{lang}"]
+            assert repo["path"] == str(kit / lang), repo
+            assert repo["type"] == "kit-sdk", repo
+            assert repo["version"] == "2.1.0", repo
+            assert repo["package_name"] == "package", repo
+            assert repo["git_root"] == str(kit), repo
+            assert repo["spec_root"] == str(kit / "docs"), repo
+            assert repo["conformance_path"] == str(kit / "conformance"), repo
+            assert repo["release_tag_prefix"] == f"kit/{lang}/v", repo
 
         assert output["cwd_repo"]["name"] == "apcore-python", output["cwd_repo"]
-        mcp_target = detect_cwd_repo(output["repos"], mcp_cwd)
-        assert mcp_target == {
-            "name": "apcore-mcp-typescript", "type": "mcp-bridge",
-            "language": "TypeScript", "scope_group": "mcp",
-        }, mcp_target
-        assert detect_cwd_repo(output["repos"], root / "apcore-mcp-typescript") is None
+        assert output["version_groups"] == {
+            "core": ["apcore-python", "apcore-rust", "apcore-typescript"],
+        }, output["version_groups"]
+        assert output["kit_sdks"] == [
+            "apcore-kit-python", "apcore-kit-rust", "apcore-kit-typescript",
+        ], output["kit_sdks"]
+        kit_target = detect_cwd_repo(output["repos"], kit_cwd)
+        assert kit_target == {
+            "name": "apcore-kit-typescript", "type": "kit-sdk",
+            "language": "TypeScript", "scope_group": "kit",
+        }, kit_target
+        assert detect_cwd_repo(output["repos"], root / "apcore-legacy-typescript") is None
         assert detect_cwd_repo(output["repos"], core)["name"] == "apcore"
-        assert detect_cwd_repo(output["repos"], surfaces / "mcp" / "docs")["name"] == "apcore-mcp"
-        assert detect_cwd_repo(output["repos"], surfaces) is None
+        assert detect_cwd_repo(output["repos"], kit / "docs" / "mcp")["name"] == "apcore-kit"
+        assert detect_cwd_repo(output["repos"], kit / "docs" / "mcp" / "features")["name"] == "apcore-kit"
+        assert detect_cwd_repo(output["repos"], kit) is None
         assert detect_cwd_repo(output["repos"], root / "flask-apcore" / "src")["name"] == "flask-apcore"
 
         go = core / "go"
@@ -587,18 +621,17 @@ def selftest_monorepos():
         assert repos_with_go["apcore-go"]["version"] == "2.1.0"
         assert repos_with_go["flask-apcore"]["release_tag_prefix"] == "v"
 
-        (surfaces / "toolkit" / "rust" / "Cargo.toml").unlink()
-        assert "apcore-toolkit-rust" not in {r["name"] for r in discover(root)[0]}
+        (kit / "rust" / "Cargo.toml").unlink()
+        assert "apcore-kit-rust" not in {r["name"] for r in discover(root)[0]}
         (core / "PROTOCOL_SPEC.md").unlink()
-        assert find_ecosystem_root(mcp_cwd) == root, "Discover without the Core protocol marker"
-
+        assert find_ecosystem_root(kit_cwd) == root, "Discover without the Core protocol marker"
 
 def selftest():
     cases = {
         "apcore-python": None,
-        "apcore-mcp-python": None,
-        "apcore-a2a-go": None,
-        "apcore-toolkit-rust": None,
+        "apcore-kit-python": None,
+        "apcore-kit-rust": None,
+        "apcore-kit-typescript": None,
         "apcore-discovery-python": ("shared-lib", "python"),
         "django-apcore": ("integration", None),
         "nestjs-apcore": ("integration", None),

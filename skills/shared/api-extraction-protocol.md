@@ -12,14 +12,16 @@ Executed by **extraction sub-agents**, not by an orchestrator. Split out of
 #### What Constitutes the Public API
 
 The caller resolves `{doc_repo}` from the implementation's `repos[].spec_root`.
-For example, Core uses `apcore/` and MCP uses `apcore-surfaces/mcp/`. Take the
+For example, Core uses `apcore/` and APCore Kit uses `apcore-kit/docs/`. Take the
 implementation directory from the same record's `path`. If `spec_root` is null,
 continue with implementation-only extraction and report the missing authority.
 
 Extract exports and observable behavior from source. The caller compares those
 records with the authoritative `{doc_repo}/PROTOCOL_SPEC.md` where present and
-`{doc_repo}/docs/features/*.md`. The comparison opens the resolved files for
-the current run, so changes to the shared specs take effect on cache hits.
+`{doc_repo}/docs/features/*.md` for Core, or the Kit component feature specs
+under `{doc_repo}/{mcp,a2a,cli,toolkit}/features/*.md` and Kit layer specs under
+`{doc_repo}/spec/*.md` for APCore Kit. The comparison opens the resolved files
+for the current run, so changes to the shared specs take effect on cache hits.
 
 Public API surface includes:
 1. **Exported classes/structs** — listed in `__init__.py` (Python), `index.ts` (TypeScript), `lib.rs` (Rust), etc.

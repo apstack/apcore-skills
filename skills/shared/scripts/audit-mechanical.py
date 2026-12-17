@@ -418,8 +418,7 @@ def check_d3(repos, version_groups):
     return dim(
         "D3 — Version Sync", findings,
         checked=[
-            "core-sdk group major.minor agreement",
-            "mcp-bridge group major.minor agreement",
+            "configured version group major.minor agreement",
             "build config version vs in-source __version__ / VERSION",
             "unparseable version detection",
         ],
@@ -733,7 +732,7 @@ def check_d7(repos):
 
 EXPECTED_SUBDIRS = {
     "core-sdk": ["middleware", "registry", "schema", "observability", "utils"],
-    "mcp-bridge": ["server", "auth", "adapters", "converters"],
+    "kit-sdk": ["mcp", "a2a", "cli", "toolkit"],
     "integration": ["scanners", "output"],
 }
 REQUIRED_FILES = ["README.md", "CHANGELOG.md", "LICENSE", ".gitignore"]
@@ -862,7 +861,7 @@ def selftest():
     assert not is_pascal("registry") and not is_pascal("my_class")
     assert is_camel("scanModule") and is_camel("call")
     assert not is_camel("ScanModule") and not is_camel("scan_module")
-    assert is_kebab("mcp-bridge") and is_kebab("registry")
+    assert is_kebab("kit-sdk") and is_kebab("registry")
     assert not is_kebab("mcpBridge") and not is_kebab("mcp_bridge")
     assert is_upper_snake("AUTO") and is_upper_snake("MAX_RETRY_COUNT")
     assert not is_upper_snake("Auto") and not is_upper_snake("maxRetry")

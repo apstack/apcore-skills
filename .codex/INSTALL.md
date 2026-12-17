@@ -51,11 +51,11 @@ Once installed, the following commands are available in Codex:
 
 - `/apcore-skills` - Ecosystem dashboard
 - `/apcore-skills:sync ...` - Cross-language API, contract, deep-chain, and documentation consistency
-- `/apcore-skills:sdk <language> [--type core|mcp] [--ref repo]` - Bootstrap a new SDK
+- `/apcore-skills:sdk <language> [--type core|kit] [--ref repo]` - Bootstrap a new SDK
 - `/apcore-skills:integration <framework> [--lang python|typescript|go]` - Bootstrap framework integration
-- `/apcore-skills:audit [--scope core|mcp|integrations|all]` - Deep ecosystem audit
+- `/apcore-skills:audit [--scope core|kit|integrations|all]` - Deep ecosystem audit
 - `/apcore-skills:tester ...` - Spec-driven test generation and behavioral verification
-- `/apcore-skills:release <version> [--scope core|mcp|integrations|all]` - Coordinated release
+- `/apcore-skills:release <version> [--scope core|kit|integrations|all]` - Coordinated release
 
 ## Before you rely on it — read `PORTABILITY.md`
 
